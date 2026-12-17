@@ -14,12 +14,12 @@
 
 Dense academic PDFs, textbook chapters, and lecture notes create avoidable barriers for students with dyslexia, ADHD, low vision, and auditory learning preferences, as well as independent learners without access to private tutors. The result is **learning waste**—hours spent passively rereading inaccessible text without verifying true comprehension.
 
-**KlarRead** transforms raw study materials into a calm, client-side **Inclusive Learning Workspace** with zero mandatory login or installation:
+**KlarRead** transforms raw study materials into a calm, client-side **Inclusive Learning Workspace** with no mandatory login or installation:
 - **Left Pane (Adaptive Reading Canvas):** Plain-language (ELI5) explanations, key takeaways, clickable inline glossary definitions, dyslexia-friendly typography, a GPU-accelerated Reading Ruler, Bionic Reading, 5 WCAG 2.1 AA reading themes, and synchronized `en-US` Text-to-Speech.
 - **Right Pane (Active Recall Studio):** Auto-graded comprehension quizzes, spaced-repetition flashcards, and a Feynman Voice Check that scores plain-language recall.
 - **Self-Measurement Hub:** Browser-local telemetry tracking materials simplified, average quiz score, active focus duration, flashcards reviewed, Feynman checks, and automatic **Weak-Topic Alerts**.
 
-### 5-Second Judge Experience (Zero-Crash Demo Mode)
+### 5-Second Judge Experience (Resilient Demo Mode)
 KlarRead ships with **Demo Mode** enabled by default and three pre-structured English academic samples (`Computer Science`, `Biology`, `Law & Society`). Evaluators can click any sample card and press **Simplify & Generate Study Pack** immediately without configuring an API key or backend.
 
 ---
@@ -40,7 +40,7 @@ KlarRead ships with **Demo Mode** enabled by default and three pre-structured En
 | **FR-10** | Feynman Voice Check (`SpeechRecognition` + editable transcript + AI/local grading) | `src/components/FeynmanPanel.jsx`, `src/utils/feynmanEvaluator.js` |
 | **FR-11** | Self-Measurement Analytics Dashboard & Weak-Topic Alert (`localStorage`) | `src/components/ProgressInsights.jsx`, `src/hooks/useStudyHistory.js` |
 | **FR-12** | Integrated Focus Pomodoro Timer (`25:00` / `05:00`) & `Dim Distractions` mode | `src/components/Header.jsx`, `src/hooks/usePomodoro.js` |
-| **FR-13** | Bulletproof graceful fallback to curated & local study packs without API dependency | `src/services/geminiService.js`, `src/data/sampleMaterials.js` |
+| **FR-13** | Graceful fallback to curated & local study packs without API dependency | `src/services/geminiService.js`, `src/data/sampleMaterials.js` |
 
 ---
 
@@ -50,7 +50,7 @@ KlarRead ships with **Demo Mode** enabled by default and three pre-structured En
 2. **Spaced-Repetition & Weak-Topic Ranking (`O(n log n)`):** `rateFlashcard` adjusts a `0–100` mastery score on `Again` / `Hard` / `Easy` ratings and `sortDeckByPriority` re-orders cards deterministically with `reviewCount` and `originalIndex` tie-breaking. `rankWeakTopics` aggregates completed quiz scores per category to surface the lowest-mastery topic first.
 3. **Reading Ruler Coordinate Tracking (`O(1)`):** Throttles pointer tracking via `requestAnimationFrame` and updates `transform: translate3d(...)` directly on a DOM ref without React re-renders or layout thrashing, with `pointer-events: none` so text selection and glossary clicks remain unobstructed.
 4. **On-Demand PDF Code-Splitting (`NFR-P-01`):** `pdfjs-dist` and its worker are dynamically imported only when a `.pdf` file is uploaded, keeping the initial entry bundle compact for fast First Contentful Paint.
-5. **WCAG 2.1 AA Compliance (`NFR-A-01`):** Scoped CSS variables enforce `>= 4.5:1` contrast across all 5 reading themes (`Studio White`, `Warm Cream`, `Soft Mint`, `Dark Slate`, `High Contrast`), full keyboard navigation (`Tab`, `Enter`, `Space`, `Escape`, `ArrowUp`/`ArrowDown`), `:focus-visible` rings, and non-color-only status indicators.
+5. **WCAG 2.1 AA Accessibility (`NFR-A-01`):** Scoped CSS variables target `>= 4.5:1` contrast across all 5 reading themes (`Studio White`, `Warm Cream`, `Soft Mint`, `Dark Slate`, `High Contrast`), alongside full keyboard navigation (`Tab`, `Enter`, `Space`, `Escape`, `ArrowUp`/`ArrowDown`), `:focus-visible` rings, and non-color-only status indicators.
 
 ---
 
@@ -112,8 +112,8 @@ npm run build
 `netlify.toml` is preconfigured to build with `npm run build`, publish `dist/`, and route SPA paths cleanly to `/index.html`.
 
 ### Security Note on `VITE_GEMINI_API_KEY`
-Because KlarRead is a 100% client-side static application (`NFR-S-01`), any `VITE_*` environment variable compiled into a public production bundle is visible to browser clients:
-- **Recommended for public demos:** Leave `VITE_GEMINI_API_KEY` unset so KlarRead runs cleanly in **Demo Mode** with zero credential exposure.
+Because KlarRead is a client-side static application (`NFR-S-01`), any `VITE_*` environment variable compiled into a public production bundle is visible to browser clients:
+- **Recommended for public demos:** Leave `VITE_GEMINI_API_KEY` unset so KlarRead runs in **Demo Mode** without exposing API credentials.
 - **If enabling Live AI on a public site:** Restrict your Gemini API key in Google AI Studio to your exact deployment domain (HTTP referrer restrictions) and apply conservative per-minute quota limits. Never commit `.env` files to version control.
 
 ---
@@ -125,3 +125,29 @@ Place screenshots for Devpost submission in `docs/screenshots/`:
 - `docs/screenshots/02-adaptive-reader.png` — Dual-Pane Workspace with Bionic Reading, Reading Ruler, & Smart Glossary
 - `docs/screenshots/03-feynman-check.png` — Feynman Voice Check & Spaced-Repetition Flashcards
 - `docs/screenshots/04-progress-insights.png` — Self-Measurement Analytics & Weak-Topic Alert
+
+---
+
+## Credits, Ethics & License
+
+### Third-Party Credits & Acknowledgments
+
+KlarRead builds upon the following open-source libraries, web fonts, browser APIs, and optional cloud services, each governed by its own license or terms of service:
+
+- **Core Stack & Utilities:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, and `pdfjs-dist` (PDF.js).
+- **Typography:** `Inter`, `Plus Jakarta Sans`, and `Atkinson Hyperlegible` (via Google Fonts), plus `OpenDyslexic` (loaded via CDN with `Atkinson Hyperlegible` and system sans-serif fallbacks).
+- **Browser APIs:** Web Speech API (`window.speechSynthesis`), Speech Recognition API (`SpeechRecognition` / `webkitSpeechRecognition`), and `localStorage` for client-side persistence.
+- **Optional AI Service:** Google Gemini API (`gemini-2.5-flash` default, configurable via `VITE_GEMINI_MODEL`).
+
+*(Individual package license files can be reviewed in `node_modules` after running `npm install`.)*
+
+### Ethics, Transparency & Responsible Use
+
+- **Non-Medical Scope:** KlarRead is an educational study aid and accessibility workspace, not a medical or diagnostic tool for dyslexia, ADHD, or other learning conditions.
+- **AI Transparency:** Live generation and Feynman grading use the Gemini API only when `VITE_GEMINI_API_KEY` is set, and the UI clearly labels `Live AI` versus `Demo Mode` / `Local Evaluation`; verify AI outputs against primary course materials. AI-assisted coding tooling (Antigravity IDE) also supported development alongside `docs/SKPL-KlarRead.md`, manual testing, and build verification.
+- **Privacy:** No login, backend database, or analytics tracking is used. Preferences (`klarread_prefs`), study history (`klarread_history`), and `.txt`/`.pdf` parsing stay in the browser; text is sent to Gemini only when Live AI is explicitly triggered. *(Web fonts load from external CDNs with local fallbacks.)*
+- **Security & IP:** `.gitignore` and `.env.example` keep local secrets out of Git. Bundled source code, docs, and sample passages (`Computer Science`, `Biology`, `Law & Society`) are original to this project; users are responsible for having rights to any external documents they upload.
+
+### License
+
+This project's original source code and documentation are released under the [MIT License](LICENSE). Third-party packages, fonts, and external APIs remain subject to their own respective licenses and terms of service.
