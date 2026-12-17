@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-dyslexic: "OpenDyslexic", "Atkinson Hyperlegible", Verdana, sans-serif;
+
+  --color-canvas: #F4F5F6;
+  --color-surface: #FFFFFF;
+  --color-ink: #111214;
+  --color-ink-secondary: #5A5F66;
+  --color-hairline: #E2E4E8;
+  --color-accent: #0F766E;
+  --color-accent-bright: #14B8A6;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0F766E;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-reading-sans {
+  font-family: var(--font-sans);
+}
+
+.font-reading-dyslexic {
+  font-family: var(--font-dyslexic);
+}
+
+/* Scoped reading themes (WCAG 2.1 AA >= 4.5:1 verified across ink, muted, accents) */
+[data-reading-theme="white"] {
+  --reader-bg: #FFFFFF;
+  --reader-surface: #F4F5F6;
+  --reader-ink: #111214;
+  --reader-muted: #5A5F66;
+  --reader-border: #E2E4E8;
+  --reader-accent: #0F766E;
+  --reader-accent-ink: #FFFFFF;
+  --reader-scrim: rgba(17, 18, 20, 0.14);
+  --reader-ruler-line: rgba(15, 118, 110, 0.45);
+  --reader-focus-ring: #0F766E;
+  --reader-tts-bg: rgba(15, 118, 110, 0.10);
+  --reader-tts-border: rgba(15, 118, 110, 0.35);
+  --reader-tts-word-bg: rgba(15, 118, 110, 0.24);
+}
+
+[data-reading-theme="cream"] {
+  --reader-bg: #FAF6EE;
+  --reader-surface: #F2ECE0;
+  --reader-ink: #2B251E;
+  --reader-muted: #62584B;
+  --reader-border: #E3D9C6;
+  --reader-accent: #0D655E;
+  --reader-accent-ink: #FFFFFF;
+  --reader-scrim: rgba(43, 37, 30, 0.16);
+  --reader-ruler-line: rgba(13, 101, 94, 0.45);
+  --reader-focus-ring: #0D655E;
+  --reader-tts-bg: rgba(13, 101, 94, 0.11);
+  --reader-tts-border: rgba(13, 101, 94, 0.35);
+  --reader-tts-word-bg: rgba(13, 101, 94, 0.25);
+}
+
+[data-reading-theme="mint"] {
+  --reader-bg: #EEF5F2;
+  --reader-surface: #E2EDE8;
+  --reader-ink: #162B24;
+  --reader-muted: #436056;
+  --reader-border: #C9DCD3;
+  --reader-accent: #0C5E57;
+  --reader-accent-ink: #FFFFFF;
+  --reader-scrim: rgba(22, 43, 36, 0.16);
+  --reader-ruler-line: rgba(12, 94, 87, 0.45);
+  --reader-focus-ring: #0C5E57;
+  --reader-tts-bg: rgba(12, 94, 87, 0.12);
+  --reader-tts-border: rgba(12, 94, 87, 0.38);
+  --reader-tts-word-bg: rgba(12, 94, 87, 0.26);
+}
+
+[data-reading-theme="dark"] {
+  --reader-bg: #181A1F;
+  --reader-surface: #21252C;
+  --reader-ink: #F1F3F5;
+  --reader-muted: #A8B0BA;
+  --reader-border: #2E333C;
+  --reader-accent: #2DD4BF;
+  --reader-accent-ink: #111214;
+  --reader-scrim: rgba(0, 0, 0, 0.56);
+  --reader-ruler-line: rgba(45, 212, 191, 0.55);
+  --reader-focus-ring: #2DD4BF;
+  --reader-tts-bg: rgba(45, 212, 191, 0.16);
+  --reader-tts-border: rgba(45, 212, 191, 0.45);
+  --reader-tts-word-bg: rgba(45, 212, 191, 0.32);
+}
+
+[data-reading-theme="contrast"] {
+  --reader-bg: #000000;
+  --reader-surface: #111111;
+  --reader-ink: #FFFFFF;
+  --reader-muted: #E5E7EB;
+  --reader-border: #FFFFFF;
+  --reader-accent: #5EEAD4;
+  --reader-accent-ink: #000000;
+  --reader-scrim: rgba(0, 0, 0, 0.72);
+  --reader-ruler-line: rgba(255, 255, 255, 0.75);
+  --reader-focus-ring: #FFFFFF;
+  --reader-tts-bg: #172725;
+  --reader-tts-border: #5EEAD4;
+  --reader-tts-word-bg: #0F766E;
+}
+
+[data-reading-theme] :focus-visible {
+  outline-color: var(--reader-focus-ring);
+}
+
+.editorial-enter {
+  animation: editorialFadeIn 90ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes editorialFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-enter {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

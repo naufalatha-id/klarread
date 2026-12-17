@@ -1,0 +1,14 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+dist-ssr/
+
+# Local Environment Variables (never commit API keys)
+.env
+.env.local
+.env.*.local
+
+# Editor & OS Noise
+.DS_Store
+Thumbs.db
+*.local
