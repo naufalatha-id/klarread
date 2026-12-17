@@ -29,7 +29,7 @@ KlarRead ships with **Demo Mode** enabled by default and three pre-structured En
 | Req ID | Feature | Implementation |
 | :--- | :--- | :--- |
 | **FR-01** | One-click text paste, `.txt` upload, and lazy-loaded client-side `.pdf` extraction | `src/components/InputHub.jsx`, `src/utils/pdfExtractor.js` |
-| **FR-02** | Structured JSON Gemini API transformation (Summary, ELI5, Glossary, Quiz, Flashcards) | `src/services/geminiService.js` |
+| **FR-02** | Structured JSON Gemini API transformation (Summary, ELI5, Glossary, Quiz, Flashcards) | `src/services/geminiService.js`, `netlify/functions/gemini.mjs` |
 | **FR-03** | Instant Accessibility Toolbar (Sans/Dyslexic fonts, size, line-height, spacing, 5 themes) | `src/components/AccessibilityBar.jsx`, `src/hooks/useReadingPrefs.js` |
 | **FR-04** | Reading Ruler / Spotlight overlay (`requestAnimationFrame` + `ArrowUp`/`ArrowDown`) | `src/components/ReadingRuler.jsx` |
 | **FR-05** | Toggleable Bionic Reading fixation prefixes | `src/utils/bionicText.js` |
@@ -58,9 +58,12 @@ KlarRead ships with **Demo Mode** enabled by default and three pre-structured En
 
 - **Frontend:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React
 - **Document & Speech APIs:** `pdfjs-dist` (client-side PDF parsing), Web Speech API (`speechSynthesis` & `SpeechRecognition`), browser `localStorage` (`klarread_prefs`, `klarread_history`)
-- **AI Integration:** Native `fetch` REST client to Google Gemini (`gemini-2.5-flash` default) with `AbortController` timeout (`20000ms`), strict `responseSchema` JSON validation, and deterministic local fallbacks
+- **AI Integration:** Zero-dependency Netlify Function proxy (`netlify/functions/gemini.mjs`) calling Google Gemini (`gemini-3.5-flash-lite` default) via `x-goog-api-key` with `AbortController` timeouts, strict `responseSchema` JSON validation, and deterministic local fallbacks (plus optional direct local dev mode)
 
 ```text
+netlify/
+└── functions/
+    └── gemini.mjs            # Zero-dependency serverless proxy for Gemini API calls
 src/
 ├── components/
 │   ├── AccessibilityBar.jsx    # Font, spacing, theme, Bionic, & Ruler controls
@@ -109,12 +112,13 @@ Open `http://localhost:5173/` in your browser.
 ```bash
 npm run build
 ```
-`netlify.toml` is preconfigured to build with `npm run build`, publish `dist/`, and route SPA paths cleanly to `/index.html`.
+`netlify.toml` is preconfigured to build with `npm run build`, publish `dist/`, deploy `netlify/functions/gemini.mjs` (`directory = "netlify/functions"`), and route SPA paths cleanly to `/index.html`.
 
-### Security Note on `VITE_GEMINI_API_KEY`
-Because KlarRead is a client-side static application (`NFR-S-01`), any `VITE_*` environment variable compiled into a public production bundle is visible to browser clients:
-- **Recommended for public demos:** Leave `VITE_GEMINI_API_KEY` unset so KlarRead runs in **Demo Mode** without exposing API credentials.
-- **If enabling Live AI on a public site:** Restrict your Gemini API key in Google AI Studio to your exact deployment domain (HTTP referrer restrictions) and apply conservative per-minute quota limits. Never commit `.env` files to version control.
+### Security Note on `GEMINI_API_KEY` & Public Hosting
+KlarRead protects API credentials in production via a zero-dependency serverless proxy at `netlify/functions/gemini.mjs`:
+- **Production (Netlify):** Set `GEMINI_API_KEY` (without the `VITE_` prefix) and optional `GEMINI_MODEL` in **Netlify Site Settings → Environment Variables**. Production builds (`import.meta.env.PROD`) route all Gemini requests through `/.netlify/functions/gemini` so your API key is never compiled into the public `dist/` bundle.
+- **Public Demo Mode:** If `GEMINI_API_KEY` is unset, KlarRead runs in **Demo Mode** with curated samples and deterministic local evaluation (`evaluateFeynmanLocally`).
+- **Local Development (`npm run dev`):** You may optionally set `VITE_GEMINI_API_KEY` in `.env.local` (ignored by `.gitignore` and stripped from `vite build`) for quick local testing without Netlify CLI, or use `netlify dev` to test the proxy locally. Never commit `.env` or `.env.local` files to version control.
 
 ---
 
@@ -137,7 +141,7 @@ KlarRead builds upon the following open-source libraries, web fonts, browser API
 - **Core Stack & Utilities:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, and `pdfjs-dist` (PDF.js).
 - **Typography:** `Inter`, `Plus Jakarta Sans`, and `Atkinson Hyperlegible` (via Google Fonts), plus `OpenDyslexic` (loaded via CDN with `Atkinson Hyperlegible` and system sans-serif fallbacks).
 - **Browser APIs:** Web Speech API (`window.speechSynthesis`), Speech Recognition API (`SpeechRecognition` / `webkitSpeechRecognition`), and `localStorage` for client-side persistence.
-- **Optional AI Service:** Google Gemini API (`gemini-2.5-flash` default, configurable via `VITE_GEMINI_MODEL`).
+- **Optional AI Service:** Google Gemini API (`gemini-3.5-flash-lite` default via `netlify/functions/gemini.mjs`, configurable via `GEMINI_MODEL`).
 
 *(Individual package license files can be reviewed in `node_modules` after running `npm install`.)*
 

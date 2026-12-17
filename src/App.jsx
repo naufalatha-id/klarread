@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Header from './components/Header';
 import InputHub from './components/InputHub';
 import DualPaneWorkspace from './components/DualPaneWorkspace';
@@ -6,7 +6,11 @@ import ProgressInsights from './components/ProgressInsights';
 import { SAMPLE_MATERIALS } from './data/sampleMaterials';
 import { usePomodoro } from './hooks/usePomodoro';
 import { useStudyHistory } from './hooks/useStudyHistory';
-import { generateStudyPack, isLiveAIConfigured } from './services/geminiService';
+import {
+  generateStudyPack,
+  isLiveAIConfigured,
+  probeLiveAIStatus,
+} from './services/geminiService';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('workspace');
@@ -20,8 +24,21 @@ export default function App() {
   const [sessionNotice, setSessionNotice] = useState(null);
   const [dismissedNotice, setDismissedNotice] = useState(false);
 
-  const aiConfigured = isLiveAIConfigured();
+  const [aiConfigured, setAiConfigured] = useState(() => isLiveAIConfigured());
+  const [aiSource, setAiSource] = useState('proxy');
   const history = useStudyHistory();
+
+  useEffect(() => {
+    let active = true;
+    probeLiveAIStatus().then((status) => {
+      if (!active) return;
+      setAiConfigured(Boolean(status.configured));
+      setAiSource(status.source || 'proxy');
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const {
     addFocusSeconds,
     recordMaterialSession,
@@ -82,6 +99,9 @@ export default function App() {
       setActiveStudyPack(result.pack);
       setSessionMode(result.mode);
       setSessionNotice(result.notice);
+      if (result.fallbackReason === 'missing_api_key') {
+        setAiConfigured(false);
+      }
       setDismissedNotice(false);
       setWorkspaceStage('study');
       setActiveTab('workspace');
@@ -144,6 +164,7 @@ export default function App() {
         onLogoClick={handleLogoClick}
         pomodoro={pomodoro}
         aiConfigured={aiConfigured}
+        aiSource={aiSource}
         sessionMode={sessionMode}
         sessionNotice={sessionNotice}
         hasActiveSession={workspaceStage === 'study' && Boolean(activeStudyPack)}

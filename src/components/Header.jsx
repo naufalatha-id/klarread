@@ -12,6 +12,7 @@ export default function Header({
   onLogoClick,
   pomodoro,
   aiConfigured,
+  aiSource = 'proxy',
   sessionMode,
   sessionNotice,
   hasActiveSession,
@@ -347,7 +348,11 @@ export default function Header({
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-[#5A5F66]">API Key</dt>
                     <dd className="font-medium text-[#111214]">
-                      {aiConfigured ? 'Configured' : 'Not configured'}
+                      {aiConfigured
+                        ? aiSource === 'direct_dev'
+                          ? 'Configured (Local Dev)'
+                          : 'Configured (Server Proxy)'
+                        : 'Not configured'}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">

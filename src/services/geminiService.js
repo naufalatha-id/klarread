@@ -1,9 +1,14 @@
 import { SAMPLE_MATERIALS, buildFallbackStudyPack } from '../data/sampleMaterials.js';
 import { evaluateFeynmanLocally } from '../utils/feynmanEvaluator.js';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const PROXY_ENDPOINT = '/.netlify/functions/gemini';
+const PROBE_TIMEOUT_MS = 3000;
 const REQUEST_TIMEOUT_MS = 20000;
 export const MAX_INPUT_CHARS = 12000;
+export const MAX_FEYNMAN_CHARS = 4000;
+
+let cachedStatusPromise = null;
 
 const STUDY_PACK_SCHEMA = {
   type: 'OBJECT',
@@ -81,26 +86,63 @@ const STUDY_PACK_SCHEMA = {
   },
 };
 
-function getEnv() {
-  try {
-    return typeof import.meta !== 'undefined' && import.meta.env
-      ? import.meta.env
-      : {};
-  } catch {
-    return {};
+const FEYNMAN_EVAL_SCHEMA = {
+  type: 'OBJECT',
+  required: ['scorePct', 'coveredConcepts', 'missedConcepts', 'feedback'],
+  properties: {
+    scorePct: {
+      type: 'INTEGER',
+      description: 'Comprehension mastery score from 0 to 100.',
+    },
+    coveredConcepts: {
+      type: 'ARRAY',
+      description: 'Key takeaways or terms accurately explained by the learner.',
+      items: { type: 'STRING' },
+    },
+    missedConcepts: {
+      type: 'ARRAY',
+      description: 'Important concepts or nuances omitted or needing clarification.',
+      items: { type: 'STRING' },
+    },
+    feedback: {
+      type: 'STRING',
+      description:
+        'Concise, encouraging editorial feedback paragraph in US English highlighting strengths and next steps.',
+    },
+  },
+};
+
+function isDevRuntime() {
+  return (
+    typeof import.meta !== 'undefined' &&
+    Boolean(import.meta.env && import.meta.env.DEV)
+  );
+}
+
+function isProdRuntime() {
+  return (
+    typeof import.meta !== 'undefined' &&
+    Boolean(import.meta.env && import.meta.env.PROD)
+  );
+}
+
+// Guarded behind import.meta.env.DEV so Vite strips VITE_GEMINI_API_KEY from production dist/
+function getDevApiKey() {
+  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) {
+    const key = import.meta.env.VITE_GEMINI_API_KEY;
+    return typeof key === 'string' ? key.trim() : '';
   }
+  return '';
 }
 
-function getApiKey() {
-  const key = getEnv().VITE_GEMINI_API_KEY;
-  return typeof key === 'string' ? key.trim() : '';
-}
-
-function getModelId() {
-  const model = getEnv().VITE_GEMINI_MODEL;
-  return typeof model === 'string' && model.trim()
-    ? model.trim()
-    : DEFAULT_GEMINI_MODEL;
+function getDevModelId() {
+  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) {
+    const model = import.meta.env.VITE_GEMINI_MODEL;
+    return typeof model === 'string' && model.trim()
+      ? model.trim()
+      : DEFAULT_GEMINI_MODEL;
+  }
+  return DEFAULT_GEMINI_MODEL;
 }
 
 function isNonEmptyString(value) {
@@ -113,11 +155,71 @@ function countWords(text) {
 }
 
 /**
- * Reports whether a Gemini API key is configured in the Vite environment.
- * Never exposes the key itself.
+ * Synchronous baseline check (only true in local dev when VITE_GEMINI_API_KEY is set).
+ * Production builds rely on probeLiveAIStatus() against /.netlify/functions/gemini.
  */
 export function isLiveAIConfigured() {
-  return getApiKey().length > 0;
+  return getDevApiKey().length > 0;
+}
+
+/**
+ * Probes /.netlify/functions/gemini once per session to check server-side proxy status,
+ * falling back to VITE_GEMINI_API_KEY only in local dev when no proxy server is running.
+ *
+ * @returns {Promise<{ configured: boolean, source: 'proxy' | 'direct_dev', model: string }>}
+ */
+export function probeLiveAIStatus() {
+  if (cachedStatusPromise) return cachedStatusPromise;
+
+  cachedStatusPromise = (async () => {
+    if (typeof fetch === 'function') {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+
+      try {
+        const res = await fetch(PROXY_ENDPOINT, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = await res.json();
+          if (typeof data?.configured === 'boolean') {
+            return {
+              configured: data.configured,
+              source: 'proxy',
+              model:
+                typeof data.model === 'string' && data.model.trim()
+                  ? data.model.trim()
+                  : DEFAULT_GEMINI_MODEL,
+            };
+          }
+        }
+      } catch {
+        // Proxy unreachable or timed out; fall through safely
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    if (isDevRuntime()) {
+      return {
+        configured: getDevApiKey().length > 0,
+        source: 'direct_dev',
+        model: getDevModelId(),
+      };
+    }
+
+    return {
+      configured: false,
+      source: 'proxy',
+      model: DEFAULT_GEMINI_MODEL,
+    };
+  })();
+
+  return cachedStatusPromise;
 }
 
 /**
@@ -193,6 +295,27 @@ export function validateStudyPack(candidate) {
   return true;
 }
 
+function validateFeynmanResult(candidate) {
+  if (!candidate || typeof candidate !== 'object') return false;
+  if (typeof candidate.scorePct !== 'number' || !Number.isFinite(candidate.scorePct)) {
+    return false;
+  }
+  if (
+    !Array.isArray(candidate.coveredConcepts) ||
+    !candidate.coveredConcepts.every((item) => typeof item === 'string')
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(candidate.missedConcepts) ||
+    !candidate.missedConcepts.every((item) => typeof item === 'string')
+  ) {
+    return false;
+  }
+  if (!isNonEmptyString(candidate.feedback)) return false;
+  return true;
+}
+
 function normalizeLiveStudyPack(validated, wordCount) {
   const category = validated.category.trim();
   const timestamp = Date.now();
@@ -252,9 +375,188 @@ function resolveDemoFallbackPack({ rawText, sampleId, title, category }) {
   };
 }
 
+async function callGeminiProxy(action, payload) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(PROXY_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({ action, payload }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    if (response.status === 404 || !contentType.includes('application/json')) {
+      return { unavailable: true };
+    }
+
+    const body = await response.json();
+
+    if (response.status === 503 || body?.error === 'missing_api_key') {
+      return { ok: false, reason: 'missing_api_key', status: 503 };
+    }
+
+    if (response.status === 429 || body?.error === 'rate_limited') {
+      return { ok: false, reason: 'rate_limit', status: 429 };
+    }
+
+    if (!response.ok || !body?.data) {
+      return {
+        ok: false,
+        reason: body?.error || `http_${response.status}`,
+        status: response.status,
+      };
+    }
+
+    return { ok: true, data: body.data };
+  } catch (error) {
+    const isTimeout = error && error.name === 'AbortError';
+    return {
+      unavailable: !isTimeout,
+      ok: false,
+      reason: isTimeout ? 'timeout' : 'network_error',
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function callDirectDevGemini(promptText, responseSchema, temperature) {
+  const apiKey = getDevApiKey();
+  if (!apiKey) {
+    return { ok: false, reason: 'missing_api_key' };
+  }
+
+  const model = getDevModelId();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: promptText }],
+          },
+        ],
+        generationConfig: {
+          temperature,
+          responseMimeType: 'application/json',
+          responseSchema,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const reason =
+        response.status === 429
+          ? 'rate_limit'
+          : response.status === 401 || response.status === 403
+          ? 'auth_error'
+          : `http_${response.status}`;
+      return { ok: false, reason, status: response.status };
+    }
+
+    const payload = await response.json();
+    const candidateText =
+      payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const parsed = JSON.parse(candidateText);
+    return { ok: true, data: parsed };
+  } catch (error) {
+    const isTimeout = error && error.name === 'AbortError';
+    return { ok: false, reason: isTimeout ? 'timeout' : 'network_error' };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function buildStudyPackPrompt(boundedText) {
+  return [
+    'You are an inclusive academic educator creating accessible study materials strictly in US English (en-US).',
+    'Analyze the provided study passage and generate:',
+    '1. title: concise editorial title (max 8 words).',
+    '2. category: short academic subject label (e.g., Computer Science, Biology, Law & Society, Economics).',
+    '3. summaryPoints: 4 to 6 concise key takeaways.',
+    '4. eli5Text: 3 to 4 clear, plain-language paragraphs separated by blank lines (\\n\\n).',
+    '5. glossary: 4 to 6 challenging terms appearing in the text or topic, each with a concise definition and concrete analogy.',
+    '6. quiz: 5 multiple-choice questions, each with 4 options, valid 0-3 correctIndex, and concise explanation.',
+    '7. flashcards: 5 active-recall flashcards (front prompt and back answer).',
+    '',
+    'SOURCE PASSAGE:',
+    boundedText,
+  ].join('\n');
+}
+
+function buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation) {
+  const referenceSummary = summaryPoints
+    .map((point, idx) => `${idx + 1}. ${point}`)
+    .join('\n');
+  const referenceGlossary = glossary
+    .map((item) => `- ${item.term}: ${item.definition}`)
+    .join('\n');
+
+  return [
+    'You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in US English (en-US).',
+    'Compare the learner explanation against the reference takeaways and glossary.',
+    'Grade generously for plain-language accuracy (do not penalize avoiding jargon if the concept is right), and clearly identify omitted ideas.',
+    '',
+    `TOPIC: ${title}`,
+    'KEY TAKEAWAYS:',
+    referenceSummary || 'None provided',
+    '',
+    'KEY TERMS:',
+    referenceGlossary || 'None provided',
+    '',
+    'LEARNER EXPLANATION:',
+    boundedExplanation,
+  ].join('\n');
+}
+
+function formatFallbackNotice(reason, isFeynman = false) {
+  if (reason === 'missing_api_key') {
+    return isFeynman
+      ? 'Local Evaluation active — configure GEMINI_API_KEY on Netlify (or VITE_GEMINI_API_KEY in local dev) for live AI grading.'
+      : 'Demo Mode active — configure GEMINI_API_KEY on Netlify (or VITE_GEMINI_API_KEY in local dev) for live AI generation.';
+  }
+  if (reason === 'rate_limit') {
+    return isFeynman
+      ? 'Live AI rate limit reached — evaluated locally.'
+      : 'Live AI rate limit reached — switched seamlessly to Demo Mode.';
+  }
+  if (reason === 'timeout') {
+    return isFeynman
+      ? 'Live AI evaluation timed out — evaluated locally.'
+      : 'Live AI request timed out — switched seamlessly to Demo Mode.';
+  }
+  if (reason === 'invalid_schema' || reason === 'invalid_upstream_schema') {
+    return isFeynman
+      ? 'Live AI returned an unexpected evaluation format — evaluated locally.'
+      : 'Live AI returned an unexpected format — switched seamlessly to Demo Mode.';
+  }
+  return isFeynman
+    ? 'Live AI unavailable — evaluated locally.'
+    : 'Live AI unavailable (rate limit or network error) — switched seamlessly to Demo Mode.';
+}
+
 /**
- * Generates an English study pack via the Gemini REST API or seamlessly falls back
- * to Demo Mode without throwing unhandled errors.
+ * Generates an English study pack via the Netlify Function proxy (production) or
+ * local dev Gemini endpoint, seamlessly falling back to Demo Mode without throwing.
  *
  * @param {{ rawText: string, sampleId?: string | null, title?: string, category?: string }} params
  * @returns {Promise<{ pack: object, mode: 'live' | 'demo', fallbackReason: string | null, notice: string | null }>}
@@ -274,15 +576,12 @@ export async function generateStudyPack({
     ? ' Input exceeded 12,000 characters and was trimmed for fast processing.'
     : '';
 
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    return {
-      pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
-      mode: 'demo',
-      fallbackReason: 'missing_api_key',
-      notice: `Demo Mode active — add VITE_GEMINI_API_KEY for live AI generation.${truncationSuffix}`,
-    };
-  }
+  const buildFallbackEnvelope = (reason) => ({
+    pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
+    mode: 'demo',
+    fallbackReason: reason,
+    notice: `${formatFallbackNotice(reason, false)}${truncationSuffix}`,
+  });
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
@@ -293,155 +592,44 @@ export async function generateStudyPack({
     };
   }
 
-  const model = getModelId();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  let outcome = { ok: false, reason: 'missing_api_key' };
 
-  const promptText = [
-    'You are an inclusive academic educator creating accessible study materials strictly in US English (en-US).',
-    'Analyze the provided study passage and generate:',
-    '1. title: concise editorial title (max 8 words).',
-    '2. category: short academic subject label (e.g., Computer Science, Biology, Law & Society, Economics).',
-    '3. summaryPoints: 4 to 6 concise key takeaways.',
-    '4. eli5Text: 3 to 4 clear, plain-language paragraphs separated by blank lines (\\n\\n).',
-    '5. glossary: 4 to 6 challenging terms appearing in the text or topic, each with a concise definition and concrete analogy.',
-    '6. quiz: 5 multiple-choice questions, each with 4 options, valid 0-3 correctIndex, and concise explanation.',
-    '7. flashcards: 5 active-recall flashcards (front prompt and back answer).',
-    '',
-    'SOURCE PASSAGE:',
-    boundedText,
-  ].join('\n');
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: promptText }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json',
-          responseSchema: STUDY_PACK_SCHEMA,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const reason =
-        response.status === 429
-          ? 'rate_limit'
-          : response.status === 401 || response.status === 403
-          ? 'auth_error'
-          : `http_${response.status}`;
-
-      return {
-        pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
-        mode: 'demo',
-        fallbackReason: reason,
-        notice: `Live AI unavailable (HTTP ${response.status}) — switched seamlessly to Demo Mode.${truncationSuffix}`,
-      };
+  if (isProdRuntime()) {
+    outcome = await callGeminiProxy('studyPack', { rawText: boundedText });
+  } else if (isDevRuntime()) {
+    const proxyAttempt = await callGeminiProxy('studyPack', { rawText: boundedText });
+    if (!proxyAttempt.unavailable) {
+      outcome = proxyAttempt;
+    } else {
+      outcome = await callDirectDevGemini(
+        buildStudyPackPrompt(boundedText),
+        STUDY_PACK_SCHEMA,
+        0.3
+      );
     }
-
-    const payload = await response.json();
-    const candidateText =
-      payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-
-    const parsed = JSON.parse(candidateText);
-    if (!validateStudyPack(parsed)) {
-      return {
-        pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
-        mode: 'demo',
-        fallbackReason: 'invalid_schema',
-        notice: `Live AI returned an unexpected format — switched seamlessly to Demo Mode.${truncationSuffix}`,
-      };
-    }
-
-    return {
-      pack: normalizeLiveStudyPack(parsed, wordCount),
-      mode: 'live',
-      fallbackReason: null,
-      notice: wasTruncated
-        ? 'Input exceeded 12,000 characters and was trimmed for fast processing.'
-        : null,
-    };
-  } catch (error) {
-    const isTimeout = error && error.name === 'AbortError';
-    return {
-      pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
-      mode: 'demo',
-      fallbackReason: isTimeout ? 'timeout' : 'network_error',
-      notice: isTimeout
-        ? `Live AI request timed out — switched seamlessly to Demo Mode.${truncationSuffix}`
-        : `Live AI unavailable (rate limit or network error) — switched seamlessly to Demo Mode.${truncationSuffix}`,
-    };
-  } finally {
-    clearTimeout(timeoutId);
   }
-}
 
-const FEYNMAN_EVAL_SCHEMA = {
-  type: 'OBJECT',
-  required: ['scorePct', 'coveredConcepts', 'missedConcepts', 'feedback'],
-  properties: {
-    scorePct: {
-      type: 'INTEGER',
-      description: 'Comprehension mastery score from 0 to 100.',
-    },
-    coveredConcepts: {
-      type: 'ARRAY',
-      description: 'Key takeaways or terms accurately explained by the learner.',
-      items: { type: 'STRING' },
-    },
-    missedConcepts: {
-      type: 'ARRAY',
-      description: 'Important concepts or nuances omitted or needing clarification.',
-      items: { type: 'STRING' },
-    },
-    feedback: {
-      type: 'STRING',
-      description:
-        'Concise, encouraging editorial feedback paragraph in US English highlighting strengths and next steps.',
-    },
-  },
-};
+  if (!outcome.ok) {
+    return buildFallbackEnvelope(outcome.reason || 'network_error');
+  }
 
-function validateFeynmanResult(candidate) {
-  if (!candidate || typeof candidate !== 'object') return false;
-  if (typeof candidate.scorePct !== 'number' || !Number.isFinite(candidate.scorePct)) {
-    return false;
+  if (!validateStudyPack(outcome.data)) {
+    return buildFallbackEnvelope('invalid_schema');
   }
-  if (
-    !Array.isArray(candidate.coveredConcepts) ||
-    !candidate.coveredConcepts.every((item) => typeof item === 'string')
-  ) {
-    return false;
-  }
-  if (
-    !Array.isArray(candidate.missedConcepts) ||
-    !candidate.missedConcepts.every((item) => typeof item === 'string')
-  ) {
-    return false;
-  }
-  if (!isNonEmptyString(candidate.feedback)) return false;
-  return true;
+
+  return {
+    pack: normalizeLiveStudyPack(outcome.data, wordCount),
+    mode: 'live',
+    fallbackReason: null,
+    notice: wasTruncated
+      ? 'Input exceeded 12,000 characters and was trimmed for fast processing.'
+      : null,
+  };
 }
 
 /**
- * Evaluates a learner's Feynman explanation using Gemini AI with automatic fallback
- * to the deterministic local evaluator.
+ * Evaluates a learner's Feynman explanation via the Netlify Function proxy (production)
+ * or local dev Gemini endpoint, with deterministic local fallback.
  *
  * @param {{ title?: string, summaryPoints?: string[], glossary?: Array<object>, learnerExplanation: string }} params
  * @returns {Promise<{ result: object, mode: 'live' | 'demo', fallbackReason: string | null, notice: string | null }>}
@@ -454,8 +642,8 @@ export async function evaluateFeynmanExplanation({
 }) {
   const trimmedExplanation = String(learnerExplanation || '').trim();
   const boundedExplanation =
-    trimmedExplanation.length > 4000
-      ? trimmedExplanation.slice(0, 4000)
+    trimmedExplanation.length > MAX_FEYNMAN_CHARS
+      ? trimmedExplanation.slice(0, MAX_FEYNMAN_CHARS)
       : trimmedExplanation;
 
   const localFallback = () =>
@@ -464,16 +652,6 @@ export async function evaluateFeynmanExplanation({
       glossary,
       learnerExplanation: boundedExplanation,
     });
-
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    return {
-      result: localFallback(),
-      mode: 'demo',
-      fallbackReason: 'missing_api_key',
-      notice: 'Local Evaluation active — add VITE_GEMINI_API_KEY for live AI Feynman grading.',
-    };
-  }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
@@ -484,110 +662,63 @@ export async function evaluateFeynmanExplanation({
     };
   }
 
-  const model = getModelId();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  const proxyPayload = {
+    title,
+    summaryPoints,
+    glossary,
+    learnerExplanation: boundedExplanation,
+  };
 
-  const referenceSummary = summaryPoints
-    .map((point, idx) => `${idx + 1}. ${point}`)
-    .join('\n');
-  const referenceGlossary = glossary
-    .map((item) => `- ${item.term}: ${item.definition}`)
-    .join('\n');
+  let outcome = { ok: false, reason: 'missing_api_key' };
 
-  const promptText = [
-    'You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in US English (en-US).',
-    'Compare the learner explanation against the reference takeaways and glossary.',
-    'Grade generously for plain-language accuracy (do not penalize avoiding jargon if the concept is right), and clearly identify omitted ideas.',
-    '',
-    `TOPIC: ${title}`,
-    'KEY TAKEAWAYS:',
-    referenceSummary || 'None provided',
-    '',
-    'KEY TERMS:',
-    referenceGlossary || 'None provided',
-    '',
-    'LEARNER EXPLANATION:',
-    boundedExplanation,
-  ].join('\n');
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: promptText }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          responseSchema: FEYNMAN_EVAL_SCHEMA,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      return {
-        result: localFallback(),
-        mode: 'demo',
-        fallbackReason: `http_${response.status}`,
-        notice: `Live AI unavailable (HTTP ${response.status}) — evaluated locally.`,
-      };
+  if (isProdRuntime()) {
+    outcome = await callGeminiProxy('feynman', proxyPayload);
+  } else if (isDevRuntime()) {
+    const proxyAttempt = await callGeminiProxy('feynman', proxyPayload);
+    if (!proxyAttempt.unavailable) {
+      outcome = proxyAttempt;
+    } else {
+      outcome = await callDirectDevGemini(
+        buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation),
+        FEYNMAN_EVAL_SCHEMA,
+        0.2
+      );
     }
+  }
 
-    const payload = await response.json();
-    const candidateText =
-      payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    const parsed = JSON.parse(candidateText);
-
-    if (!validateFeynmanResult(parsed)) {
-      return {
-        result: localFallback(),
-        mode: 'demo',
-        fallbackReason: 'invalid_schema',
-        notice: 'Live AI returned an unexpected evaluation format — evaluated locally.',
-      };
-    }
-
-    return {
-      result: {
-        scorePct: Math.min(100, Math.max(0, Math.round(parsed.scorePct))),
-        coveredConcepts: parsed.coveredConcepts
-          .map((s) => s.trim())
-          .filter(Boolean),
-        missedConcepts: parsed.missedConcepts
-          .map((s) => s.trim())
-          .filter(Boolean),
-        feedback: parsed.feedback.trim(),
-        mode: 'live',
-      },
-      mode: 'live',
-      fallbackReason: null,
-      notice: null,
-    };
-  } catch (error) {
-    const isTimeout = error && error.name === 'AbortError';
+  if (!outcome.ok) {
+    const reason = outcome.reason || 'network_error';
     return {
       result: localFallback(),
       mode: 'demo',
-      fallbackReason: isTimeout ? 'timeout' : 'network_error',
-      notice: isTimeout
-        ? 'Live AI evaluation timed out — evaluated locally.'
-        : 'Live AI unavailable — evaluated locally.',
+      fallbackReason: reason,
+      notice: formatFallbackNotice(reason, true),
     };
-  } finally {
-    clearTimeout(timeoutId);
   }
+
+  if (!validateFeynmanResult(outcome.data)) {
+    return {
+      result: localFallback(),
+      mode: 'demo',
+      fallbackReason: 'invalid_schema',
+      notice: formatFallbackNotice('invalid_schema', true),
+    };
+  }
+
+  return {
+    result: {
+      scorePct: Math.min(100, Math.max(0, Math.round(outcome.data.scorePct))),
+      coveredConcepts: outcome.data.coveredConcepts
+        .map((s) => s.trim())
+        .filter(Boolean),
+      missedConcepts: outcome.data.missedConcepts
+        .map((s) => s.trim())
+        .filter(Boolean),
+      feedback: outcome.data.feedback.trim(),
+      mode: 'live',
+    },
+    mode: 'live',
+    fallbackReason: null,
+    notice: null,
+  };
 }
