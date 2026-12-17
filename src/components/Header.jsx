@@ -62,30 +62,37 @@ export default function Header({
     : 'Demo Mode';
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF] border-b border-[#E2E4E8]">
-      <div className="max-w-[1360px] mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 bg-[#FFFFFF] border-b border-[#E2E4E8]">
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 flex flex-wrap lg:flex-nowrap lg:h-16 items-center justify-between">
         {/* Left: Minimal Wordmark + Descriptor */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="order-1 h-14 lg:h-full flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={onLogoClick}
-            className="font-display font-bold text-[19px] tracking-[-0.02em] text-[#111214] hover:text-[#0F766E] transition-colors duration-75 rounded-sm"
+            className="font-display font-bold text-[19px] tracking-[-0.02em] text-[#111214] hover:text-[#0F766E] transition-colors duration-75 rounded-sm whitespace-nowrap shrink-0"
             aria-label="KlarRead home"
           >
             KlarRead.
           </button>
           <span
             aria-hidden="true"
-            className="hidden md:inline-block h-4 w-px bg-[#E2E4E8]"
+            className="hidden lg:inline-block h-4 w-px bg-[#E2E4E8]"
           />
-          <span className="hidden md:inline-block text-xs font-medium text-[#5A5F66] truncate">
+          <span className="hidden lg:inline-block text-xs font-medium text-[#5A5F66] whitespace-nowrap">
             Inclusive Study Workspace
           </span>
         </div>
 
-        {/* Center: Sharp Tab Switcher */}
-        <nav aria-label="Primary navigation" className="h-full flex items-stretch">
-          <div role="tablist" aria-label="Workspace views" className="flex h-full">
+        {/* Center Tabs (Row 2 on < lg, Center on lg+) */}
+        <nav
+          aria-label="Primary navigation"
+          className="order-3 w-full lg:order-2 lg:w-auto border-t border-[#E2E4E8] lg:border-t-0 h-11 lg:h-full flex items-stretch justify-center"
+        >
+          <div
+            role="tablist"
+            aria-label="Workspace views"
+            className="grid grid-cols-2 w-full sm:w-auto sm:flex h-full"
+          >
             {NAV_TABS.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -97,7 +104,7 @@ export default function Header({
                   aria-selected={isActive}
                   aria-controls={`panel-${tab.id}`}
                   onClick={() => onTabChange(tab.id)}
-                  className={`relative h-full px-2.5 sm:px-5 text-xs sm:text-sm font-medium transition-colors duration-75 flex items-center whitespace-nowrap ${
+                  className={`relative h-full px-3 sm:px-5 text-xs sm:text-sm font-medium transition-colors duration-75 flex items-center justify-center whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'text-[#111214]'
                       : 'text-[#5A5F66] hover:text-[#111214]'
@@ -117,9 +124,9 @@ export default function Header({
         </nav>
 
         {/* Right: Focus Pomodoro Timer + AI Status Badge */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-2 lg:order-3 h-14 lg:h-full flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Focus Pomodoro Timer Trigger & Popover */}
-          <div ref={timerContainerRef} className="relative">
+          <div ref={timerContainerRef} className="sm:relative">
             <button
               type="button"
               aria-expanded={timerOpen}
@@ -132,14 +139,14 @@ export default function Header({
               aria-label={`Focus Pomodoro Timer: ${pomodoro.formattedTime}, ${pomodoro.phase} phase, ${
                 pomodoro.isRunning ? 'running' : 'paused'
               }`}
-              className={`flex items-center gap-2 px-2.5 py-1.5 border rounded-sm transition-colors duration-75 ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 border rounded-sm transition-colors duration-75 whitespace-nowrap shrink-0 ${
                 pomodoro.isRunning
                   ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#111214]'
                   : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
               }`}
             >
               <Clock
-                className={`w-3.5 h-3.5 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   pomodoro.isRunning ? 'text-[#0F766E]' : 'text-[#5A5F66]'
                 }`}
                 aria-hidden="true"
@@ -157,7 +164,7 @@ export default function Header({
                 id="pomodoro-popover"
                 role="dialog"
                 aria-label="Focus Pomodoro Timer controls"
-                className="editorial-enter absolute right-0 mt-2 w-72 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm p-4 z-50"
+                className="editorial-enter fixed left-3 right-3 top-[60px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm p-4 z-50"
               >
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E2E4E8]">
                   <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[#111214]">
@@ -290,7 +297,7 @@ export default function Header({
           </div>
 
           {/* Runtime AI / Demo Mode Status Badge */}
-          <div ref={statusContainerRef} className="relative">
+          <div ref={statusContainerRef} className="sm:relative">
             <button
               type="button"
               aria-expanded={statusOpen}
@@ -301,11 +308,11 @@ export default function Header({
               }}
               title="Inspect AI engine status"
               aria-label={`Application mode: ${badgeLabel}. Click for details.`}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] hover:bg-[#F4F5F6] transition-colors duration-75"
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] hover:bg-[#F4F5F6] transition-colors duration-75 whitespace-nowrap shrink-0"
             >
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full ${
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                   isLiveBadge ? 'bg-[#0F766E]' : 'bg-[#14B8A6]'
                 }`}
               />
@@ -319,7 +326,7 @@ export default function Header({
                 id="ai-status-popover"
                 role="dialog"
                 aria-label="AI runtime status"
-                className="editorial-enter absolute right-0 mt-2 w-72 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm p-4 z-50"
+                className="editorial-enter fixed left-3 right-3 top-[60px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm p-4 z-50"
               >
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E4E8]">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[#111214]">
