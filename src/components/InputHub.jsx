@@ -31,7 +31,10 @@ export default function InputHub({
   const [validationError, setValidationError] = useState('');
   const [fileFeedback, setFileFeedback] = useState('');
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
   const fileInputRef = useRef(null);
+  const dragDepthRef = useRef(0);
 
   const wordCount = countWords(inputText);
   const isBusy = isExtractingPdf || isGenerating;
@@ -42,18 +45,17 @@ export default function InputHub({
     onInputChange(event.target.value);
   }
 
-  async function handleFileUpload(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  async function processSelectedFile(file) {
+    if (!file || isBusy) return;
 
     const lowerName = file.name.toLowerCase();
     const isTxt = lowerName.endsWith('.txt') || file.type === 'text/plain';
     const isPdf = lowerName.endsWith('.pdf') || file.type === 'application/pdf';
 
     if (!isTxt && !isPdf) {
+      setFileFeedback('');
       setValidationError(
-        'Please upload a plain text (.txt) or text-based PDF (.pdf) file.'
+        'Unsupported file type. Please choose or drop a plain text (.txt) or text-based PDF (.pdf) file.'
       );
       return;
     }
@@ -97,6 +99,62 @@ export default function InputHub({
       );
     } finally {
       setIsExtractingPdf(false);
+    }
+  }
+
+  async function handleFileUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await processSelectedFile(file);
+  }
+
+  function hasFilePayload(event) {
+    const types = event.dataTransfer?.types;
+    if (!types) return false;
+    return Array.from(types).includes('Files');
+  }
+
+  function handleDragEnter(event) {
+    if (!hasFilePayload(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    if (!isBusy) {
+      setIsDraggingFile(true);
+    }
+  }
+
+  function handleDragOver(event) {
+    if (!hasFilePayload(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = isBusy ? 'none' : 'copy';
+    }
+  }
+
+  function handleDragLeave(event) {
+    if (!hasFilePayload(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFile(false);
+    }
+  }
+
+  async function handleDrop(event) {
+    if (!hasFilePayload(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDraggingFile(false);
+
+    if (isBusy) return;
+    const droppedFile = event.dataTransfer?.files?.[0];
+    if (droppedFile) {
+      await processSelectedFile(droppedFile);
     }
   }
 
@@ -150,12 +208,34 @@ export default function InputHub({
         </p>
       </div>
 
-      {/* Primary Input Module */}
+      {/* Primary Input Module (supports desktop drag & drop for .txt / .pdf) */}
       <form
         onSubmit={handleSubmit}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
         noValidate
-        className="bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm"
+        className={`relative bg-[#FFFFFF] border rounded-sm transition-colors duration-75 ${
+          isDraggingFile && !isBusy ? 'border-[#0F766E]' : 'border-[#E2E4E8]'
+        }`}
       >
+        {/* Editorial Drag-and-Drop Overlay */}
+        {isDraggingFile && !isBusy && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 bg-[#FFFFFF]/95 border-2 border-dashed border-[#0F766E] rounded-sm flex flex-col items-center justify-center gap-2 p-6 text-center"
+          >
+            <Upload className="w-5 h-5 text-[#0F766E]" />
+            <p className="font-display text-sm font-semibold text-[#111214]">
+              Drop .txt or .pdf file to load
+            </p>
+            <p className="text-xs text-[#5A5F66]">
+              Text is extracted locally inside your browser
+            </p>
+          </div>
+        )}
+
         {/* Toolbar */}
         <div className="px-4 sm:px-6 py-3 border-b border-[#E2E4E8] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -173,6 +253,10 @@ export default function InputHub({
           </div>
 
           <div className="flex items-center gap-2">
+            <span className="hidden md:inline text-[11px] text-[#5A5F66]">
+              or drag &amp; drop
+            </span>
+
             <input
               ref={fileInputRef}
               id="study-file-upload"
@@ -248,7 +332,7 @@ export default function InputHub({
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                 <span>
                   {aiConfigured
-                    ? 'Generating structured study pack via Gemini AI…'
+                    ? 'Generating structured study pack via Cloud AI…'
                     : 'Preparing Demo Mode study pack…'}
                 </span>
               </p>
@@ -269,13 +353,11 @@ export default function InputHub({
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{fileFeedback}</span>
               </p>
-            ) : (
+            ) : !aiConfigured ? (
               <p id="input-helper-status" className="text-xs text-[#5A5F66]">
-                {aiConfigured
-                  ? 'Live Gemini AI ready — automatic Demo Mode fallback enabled.'
-                  : 'Demo Mode active — zero external data storage.'}
+                Demo Mode active — zero external data storage.
               </p>
-            )}
+            ) : null}
           </div>
 
           <button

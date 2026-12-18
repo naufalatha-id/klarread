@@ -364,7 +364,7 @@ export default function FeynmanPanel({
 
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-medium px-2 py-0.5 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] text-[#111214]">
-                {evaluation.mode === 'live' ? 'Live AI' : 'Local Evaluation'}
+                {evaluation.mode === 'live' ? 'AI Evaluation' : 'Local Evaluation'}
               </span>
               <button
                 type="button"

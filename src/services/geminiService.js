@@ -531,27 +531,27 @@ function buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation) 
 function formatFallbackNotice(reason, isFeynman = false) {
   if (reason === 'missing_api_key') {
     return isFeynman
-      ? 'Local Evaluation active — configure GEMINI_API_KEY on Netlify (or VITE_GEMINI_API_KEY in local dev) for live AI grading.'
-      : 'Demo Mode active — configure GEMINI_API_KEY on Netlify (or VITE_GEMINI_API_KEY in local dev) for live AI generation.';
+      ? 'Local Evaluation active — graded deterministically in your browser.'
+      : 'Demo Mode active — using local structured study packs.';
   }
   if (reason === 'rate_limit') {
     return isFeynman
-      ? 'Live AI rate limit reached — evaluated locally.'
-      : 'Live AI rate limit reached — switched seamlessly to Demo Mode.';
+      ? 'AI evaluation temporarily unavailable (rate limit) — graded locally.'
+      : 'AI service temporarily unavailable (rate limit) — switched to local demo mode.';
   }
   if (reason === 'timeout') {
     return isFeynman
-      ? 'Live AI evaluation timed out — evaluated locally.'
-      : 'Live AI request timed out — switched seamlessly to Demo Mode.';
+      ? 'AI evaluation timed out — graded locally.'
+      : 'AI service timed out — switched to local demo mode.';
   }
   if (reason === 'invalid_schema' || reason === 'invalid_upstream_schema') {
     return isFeynman
-      ? 'Live AI returned an unexpected evaluation format — evaluated locally.'
-      : 'Live AI returned an unexpected format — switched seamlessly to Demo Mode.';
+      ? 'AI evaluation returned an unexpected format — graded locally.'
+      : 'AI service returned an unexpected format — switched to local demo mode.';
   }
   return isFeynman
-    ? 'Live AI unavailable — evaluated locally.'
-    : 'Live AI unavailable (rate limit or network error) — switched seamlessly to Demo Mode.';
+    ? 'AI evaluation temporarily unavailable — graded locally.'
+    : 'AI service temporarily unavailable — switched to local demo mode.';
 }
 
 /**

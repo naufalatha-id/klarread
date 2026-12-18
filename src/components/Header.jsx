@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, EyeOff, Pause, Play, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Clock, EyeOff, Pause, Play, RotateCcw, TimerOff, X } from 'lucide-react';
 
 const NAV_TABS = [
   { id: 'workspace', label: 'Workspace' },
@@ -11,36 +11,31 @@ export default function Header({
   onTabChange,
   onLogoClick,
   pomodoro,
-  aiConfigured,
-  aiSource = 'proxy',
-  sessionMode,
-  sessionNotice,
-  hasActiveSession,
+  showTimerClock = true,
+  onToggleTimerClock,
+  isStudyingInWorkspace = false,
+  aiConfigured = false,
+  aiProbed = false,
+  sessionMode = 'demo',
+  hasActiveSession = false,
 }) {
   const [timerOpen, setTimerOpen] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
-
   const timerContainerRef = useRef(null);
-  const statusContainerRef = useRef(null);
 
   useEffect(() => {
-    if (!timerOpen && !statusOpen) return undefined;
+    if (!timerOpen) return undefined;
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setTimerOpen(false);
-        setStatusOpen(false);
       }
     }
 
     function handlePointerDown(event) {
       const target = event.target;
       if (!target) return;
-      if (timerOpen && timerContainerRef.current && !timerContainerRef.current.contains(target)) {
+      if (timerContainerRef.current && !timerContainerRef.current.contains(target)) {
         setTimerOpen(false);
-      }
-      if (statusOpen && statusContainerRef.current && !statusContainerRef.current.contains(target)) {
-        setStatusOpen(false);
       }
     }
 
@@ -51,16 +46,19 @@ export default function Header({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handlePointerDown);
     };
-  }, [timerOpen, statusOpen]);
+  }, [timerOpen]);
 
-  const isLiveBadge = hasActiveSession ? sessionMode === 'live' : aiConfigured;
-  const badgeLabel = hasActiveSession
-    ? sessionMode === 'live'
-      ? 'Live AI'
-      : 'Demo Mode'
-    : aiConfigured
-    ? 'Live AI'
-    : 'Demo Mode';
+  // Hide status badge completely when Cloud AI is connected and active session is not in Demo Mode
+  const showDemoBadge =
+    (hasActiveSession && sessionMode === 'demo') || (aiProbed && !aiConfigured);
+
+  const timerAriaLabel = showTimerClock
+    ? `Focus Pomodoro Timer: ${pomodoro.formattedTime}, ${pomodoro.phase} phase, ${
+        pomodoro.isRunning ? 'running' : 'paused'
+      }`
+    : `Focus Pomodoro Timer: clock hidden, ${pomodoro.phase} phase, ${
+        pomodoro.isRunning ? 'running' : 'paused'
+      }`;
 
   return (
     <header className="sticky top-0 z-30 bg-[#FFFFFF] border-b border-[#E2E4E8]">
@@ -124,7 +122,7 @@ export default function Header({
           </div>
         </nav>
 
-        {/* Right: Focus Pomodoro Timer + AI Status Badge */}
+        {/* Right: Focus Pomodoro Timer + Subtle Demo Mode Indicator (only when in Demo Mode) */}
         <div className="order-2 lg:order-3 h-14 lg:h-full flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Focus Pomodoro Timer Trigger & Popover */}
           <div ref={timerContainerRef} className="sm:relative">
@@ -132,14 +130,9 @@ export default function Header({
               type="button"
               aria-expanded={timerOpen}
               aria-controls="pomodoro-popover"
-              onClick={() => {
-                setStatusOpen(false);
-                setTimerOpen((prev) => !prev);
-              }}
+              onClick={() => setTimerOpen((prev) => !prev)}
               title="Open Focus Pomodoro Timer"
-              aria-label={`Focus Pomodoro Timer: ${pomodoro.formattedTime}, ${pomodoro.phase} phase, ${
-                pomodoro.isRunning ? 'running' : 'paused'
-              }`}
+              aria-label={timerAriaLabel}
               className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 border rounded-sm transition-colors duration-75 whitespace-nowrap shrink-0 ${
                 pomodoro.isRunning
                   ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#111214]'
@@ -152,12 +145,20 @@ export default function Header({
                 }`}
                 aria-hidden="true"
               />
-              <span className="text-xs font-medium tabular-nums">
-                {pomodoro.formattedTime}
-              </span>
-              <span className="hidden sm:inline text-[11px] text-[#5A5F66] capitalize">
-                {pomodoro.phase}
-              </span>
+              {showTimerClock ? (
+                <>
+                  <span className="text-xs font-medium tabular-nums">
+                    {pomodoro.formattedTime}
+                  </span>
+                  <span className="hidden sm:inline text-[11px] text-[#5A5F66] capitalize">
+                    {pomodoro.phase}
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs font-medium capitalize">
+                  {pomodoro.phase === 'break' ? 'Break' : 'Focus'}
+                </span>
+              )}
             </button>
 
             {timerOpen && (
@@ -255,25 +256,62 @@ export default function Header({
                   </button>
                 </div>
 
-                {/* Dim Distractions Toggle */}
-                <button
-                  type="button"
-                  aria-pressed={pomodoro.dimDistractions}
-                  onClick={pomodoro.toggleDimDistractions}
-                  className={`mt-3 w-full py-2 px-3 border rounded-sm text-xs font-medium flex items-center justify-between transition-colors duration-75 ${
-                    pomodoro.dimDistractions
-                      ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#0F766E]'
-                      : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Dim Distractions</span>
-                  </span>
-                  <span className="text-[11px] uppercase">
-                    {pomodoro.dimDistractions ? 'On' : 'Off'}
-                  </span>
-                </button>
+                {/* Timer Options */}
+                <div className="mt-3 space-y-2">
+                  {isStudyingInWorkspace && (
+                    <button
+                      type="button"
+                      aria-pressed={pomodoro.dimDistractions}
+                      onClick={pomodoro.toggleDimDistractions}
+                      className={`w-full py-2 px-3 border rounded-sm text-left flex items-center justify-between gap-2 transition-colors duration-75 ${
+                        pomodoro.dimDistractions
+                          ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#0F766E]'
+                          : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
+                      }`}
+                    >
+                      <span className="flex items-start gap-2 min-w-0">
+                        <EyeOff className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium">
+                            Dim Study Panel
+                          </span>
+                          <span className="block text-[11px] text-[#5A5F66] leading-tight mt-0.5">
+                            Dims quiz &amp; recall panel while reading
+                          </span>
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-medium uppercase shrink-0">
+                        {pomodoro.dimDistractions ? 'On' : 'Off'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-pressed={!showTimerClock}
+                    onClick={onToggleTimerClock}
+                    className={`w-full py-2 px-3 border rounded-sm text-left flex items-center justify-between gap-2 transition-colors duration-75 ${
+                      !showTimerClock
+                        ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#0F766E]'
+                        : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
+                    }`}
+                  >
+                    <span className="flex items-start gap-2 min-w-0">
+                      <TimerOff className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium">
+                          Hide Clock
+                        </span>
+                        <span className="block text-[11px] text-[#5A5F66] leading-tight mt-0.5">
+                          Hides ticking digits in header
+                        </span>
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-medium uppercase shrink-0">
+                      {!showTimerClock ? 'On' : 'Off'}
+                    </span>
+                  </button>
+                </div>
 
                 {/* Inline Phase Completion Notice */}
                 {pomodoro.completionNotice && (
@@ -297,84 +335,22 @@ export default function Header({
             )}
           </div>
 
-          {/* Runtime AI / Demo Mode Status Badge */}
-          <div ref={statusContainerRef} className="sm:relative">
-            <button
-              type="button"
-              aria-expanded={statusOpen}
-              aria-controls="ai-status-popover"
-              onClick={() => {
-                setTimerOpen(false);
-                setStatusOpen((prev) => !prev);
-              }}
-              title="Inspect AI engine status"
-              aria-label={`Application mode: ${badgeLabel}. Click for details.`}
-              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] hover:bg-[#F4F5F6] transition-colors duration-75 whitespace-nowrap shrink-0"
+          {/* Subtle Demo Mode Indicator (hidden when Cloud AI is active) */}
+          {showDemoBadge && (
+            <div
+              role="status"
+              aria-label="Running in Demo Mode"
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 border border-[#E2E4E8] rounded-sm bg-[#F4F5F6]/70 whitespace-nowrap shrink-0"
             >
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isLiveBadge ? 'bg-[#0F766E]' : 'bg-[#14B8A6]'
-                }`}
+                className="w-1.5 h-1.5 rounded-full bg-[#14B8A6] shrink-0"
               />
-              <span className="text-xs font-medium text-[#111214] whitespace-nowrap">
-                {badgeLabel}
+              <span className="text-xs font-medium text-[#5A5F66] whitespace-nowrap">
+                Demo Mode
               </span>
-            </button>
-
-            {statusOpen && (
-              <div
-                id="ai-status-popover"
-                role="dialog"
-                aria-label="AI runtime status"
-                className="editorial-enter fixed left-3 right-3 top-[60px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm p-4 z-50"
-              >
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E4E8]">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[#111214]">
-                    <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
-                    <span>Engine Status</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setStatusOpen(false)}
-                    aria-label="Close status popover"
-                    className="p-0.5 text-[#5A5F66] hover:text-[#111214] rounded-sm"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <dl className="mt-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#5A5F66]">API Key</dt>
-                    <dd className="font-medium text-[#111214]">
-                      {aiConfigured
-                        ? aiSource === 'direct_dev'
-                          ? 'Configured (Local Dev)'
-                          : 'Configured (Server Proxy)'
-                        : 'Not configured'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#5A5F66]">Active Session</dt>
-                    <dd className="font-medium text-[#111214]">
-                      {hasActiveSession
-                        ? sessionMode === 'live'
-                          ? 'Live Gemini AI'
-                          : 'Demo Fallback'
-                        : 'Input Standby'}
-                    </dd>
-                  </div>
-                </dl>
-
-                {sessionNotice && (
-                  <p className="mt-3 pt-2.5 border-t border-[#E2E4E8] text-[11px] leading-relaxed text-[#5A5F66]">
-                    {sessionNotice}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

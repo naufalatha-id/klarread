@@ -332,9 +332,9 @@ export function buildFallbackStudyPack(rawText) {
         ? previewPoints
         : [
             'Your study passage has been structured into readable segments for focused review.',
-            'Live Gemini API simplification will synthesize tailored key points in Sprint 2.',
+            'Cloud AI simplification synthesizes tailored key points when connected.',
           ],
-    eli5Text: `This workspace preview displays your pasted material (${words.length} words) inside KlarRead's accessible reading canvas.\n\nIn Sprint 1 (Demo Mode), sample materials load full AI-structured ELI5 explanations, glossaries, quizzes, and flashcards. Custom pasted passages preserve your source text cleanly and include starter active-recall prompts ready for Gemini API integration in Sprint 2.`,
+    eli5Text: `This workspace preview displays your pasted material (${words.length} words) inside KlarRead's accessible reading canvas.\n\nIn Demo Mode, sample materials load full structured ELI5 explanations, glossaries, quizzes, and flashcards. Custom pasted passages preserve your source text cleanly and include starter active-recall prompts ready for Cloud AI simplification when connected.`,
     glossary: [
       {
         term: 'Active recall',

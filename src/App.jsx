@@ -5,6 +5,7 @@ import DualPaneWorkspace from './components/DualPaneWorkspace';
 import ProgressInsights from './components/ProgressInsights';
 import { SAMPLE_MATERIALS } from './data/sampleMaterials';
 import { usePomodoro } from './hooks/usePomodoro';
+import { useReadingPrefs } from './hooks/useReadingPrefs';
 import { useStudyHistory } from './hooks/useStudyHistory';
 import {
   generateStudyPack,
@@ -25,20 +26,10 @@ export default function App() {
   const [dismissedNotice, setDismissedNotice] = useState(false);
 
   const [aiConfigured, setAiConfigured] = useState(() => isLiveAIConfigured());
-  const [aiSource, setAiSource] = useState('proxy');
-  const history = useStudyHistory();
+  const [aiProbed, setAiProbed] = useState(() => isLiveAIConfigured());
 
-  useEffect(() => {
-    let active = true;
-    probeLiveAIStatus().then((status) => {
-      if (!active) return;
-      setAiConfigured(Boolean(status.configured));
-      setAiSource(status.source || 'proxy');
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { prefs, updatePref, resetPrefs } = useReadingPrefs();
+  const history = useStudyHistory();
   const {
     addFocusSeconds,
     recordMaterialSession,
@@ -46,6 +37,18 @@ export default function App() {
     recordFlashcardReview,
     recordFeynmanResult,
   } = history;
+
+  useEffect(() => {
+    let active = true;
+    probeLiveAIStatus().then((status) => {
+      if (!active) return;
+      setAiConfigured(Boolean(status.configured));
+      setAiProbed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isStudyingInWorkspace =
     activeTab === 'workspace' &&
@@ -57,6 +60,14 @@ export default function App() {
     isStudyingInWorkspace,
     onAddFocusSeconds: addFocusSeconds,
   });
+
+  const handleResetReadingPrefs = useCallback(() => {
+    const keepClock = prefs.showTimerClock;
+    resetPrefs();
+    if (!keepClock) {
+      updatePref('showTimerClock', false);
+    }
+  }, [prefs.showTimerClock, resetPrefs, updatePref]);
 
   function handleInputChange(nextText) {
     setInputText(nextText);
@@ -101,6 +112,7 @@ export default function App() {
       setSessionNotice(result.notice);
       if (result.fallbackReason === 'missing_api_key') {
         setAiConfigured(false);
+        setAiProbed(true);
       }
       setDismissedNotice(false);
       setWorkspaceStage('study');
@@ -163,10 +175,14 @@ export default function App() {
         onTabChange={setActiveTab}
         onLogoClick={handleLogoClick}
         pomodoro={pomodoro}
+        showTimerClock={prefs.showTimerClock}
+        onToggleTimerClock={() =>
+          updatePref('showTimerClock', !prefs.showTimerClock)
+        }
+        isStudyingInWorkspace={isStudyingInWorkspace}
         aiConfigured={aiConfigured}
-        aiSource={aiSource}
+        aiProbed={aiProbed}
         sessionMode={sessionMode}
-        sessionNotice={sessionNotice}
         hasActiveSession={workspaceStage === 'study' && Boolean(activeStudyPack)}
       />
 
@@ -180,6 +196,9 @@ export default function App() {
           <DualPaneWorkspace
             studyPack={activeStudyPack}
             rawText={inputText}
+            prefs={prefs}
+            onUpdatePref={updatePref}
+            onResetPrefs={handleResetReadingPrefs}
             sessionMode={sessionMode}
             generationNotice={!dismissedNotice ? sessionNotice : null}
             onDismissNotice={() => setDismissedNotice(true)}

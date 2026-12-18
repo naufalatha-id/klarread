@@ -7,7 +7,6 @@ import FlashcardPanel from './FlashcardPanel';
 import GlossaryPopover from './GlossaryPopover';
 import QuizPanel from './QuizPanel';
 import ReadingRuler from './ReadingRuler';
-import { useReadingPrefs } from '../hooks/useReadingPrefs';
 import { BionicText } from '../utils/bionicText';
 import { buildSentenceIndex } from '../utils/sentenceSplitter';
 
@@ -172,6 +171,9 @@ function AnnotatedSentence({
 export default function DualPaneWorkspace({
   studyPack,
   rawText,
+  prefs,
+  onUpdatePref,
+  onResetPrefs,
   sessionMode = 'demo',
   generationNotice = null,
   onDismissNotice,
@@ -181,7 +183,6 @@ export default function DualPaneWorkspace({
   onCardReviewed,
   onFeynmanEvaluated,
 }) {
-  const { prefs, updatePref, resetPrefs } = useReadingPrefs();
 
   const [readerMode, setReaderMode] = useState('eli5');
   const [studyTab, setStudyTab] = useState('quiz');
@@ -335,7 +336,7 @@ export default function DualPaneWorkspace({
         {/* Audio, Mode & Reading Time Indicators */}
         <div className="flex items-center gap-2 text-xs text-[#5A5F66]">
           <span className="hidden sm:inline-block px-2 py-1 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] text-[#111214]">
-            {sessionMode === 'live' ? 'Gemini AI' : 'Demo Pack'}
+            {sessionMode === 'live' ? 'Cloud AI' : 'Demo Pack'}
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#E2E4E8] rounded-sm bg-[#F4F5F6]/40">
             <Volume2 className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
@@ -357,8 +358,8 @@ export default function DualPaneWorkspace({
           {/* Docked Instant Accessibility Toolbar */}
           <AccessibilityBar
             prefs={prefs}
-            onUpdatePref={updatePref}
-            onReset={resetPrefs}
+            onUpdatePref={onUpdatePref}
+            onReset={onResetPrefs}
           />
 
           {/* Synchronized Text-to-Speech Player Bar (FR-07) */}

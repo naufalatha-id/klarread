@@ -13,6 +13,7 @@ export const DEFAULT_READING_PREFS = Object.freeze({
   theme: 'white',
   bionicReading: false,
   readingRuler: false,
+  showTimerClock: true,
 });
 
 function clampNumber(value, min, max, fallback, precision = 2) {
@@ -52,6 +53,10 @@ export function sanitizeReadingPrefs(raw) {
       typeof raw.readingRuler === 'boolean'
         ? raw.readingRuler
         : DEFAULT_READING_PREFS.readingRuler,
+    showTimerClock:
+      typeof raw.showTimerClock === 'boolean'
+        ? raw.showTimerClock
+        : DEFAULT_READING_PREFS.showTimerClock,
   };
 }
 
