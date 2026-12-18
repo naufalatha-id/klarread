@@ -8,6 +8,7 @@ import GlossaryPopover from './GlossaryPopover';
 import QuizPanel from './QuizPanel';
 import ReadingRuler from './ReadingRuler';
 import { BionicText } from '../utils/bionicText';
+import { getLanguageConfig } from '../utils/languageConfig';
 import { buildSentenceIndex } from '../utils/sentenceSplitter';
 
 const READER_MODES = [
@@ -46,7 +47,12 @@ function splitSentenceWithGlossary(text, glossary) {
   }
 
   escapedTerms.sort((a, b) => b.length - a.length);
-  const matcher = new RegExp(`\\b(${escapedTerms.join('|')})\\b`, 'gi');
+  const patternParts = escapedTerms.map((termPattern) =>
+    /[\u4E00-\u9FFF]/.test(termPattern)
+      ? termPattern
+      : `(?<!\\p{L})${termPattern}(?!\\p{L})`
+  );
+  const matcher = new RegExp(`(${patternParts.join('|')})`, 'giu');
 
   const segments = [];
   let lastIndex = 0;
@@ -184,6 +190,9 @@ export default function DualPaneWorkspace({
   onFeynmanEvaluated,
 }) {
 
+  const langConfig = getLanguageConfig(studyPack.language);
+  const effectiveBionicEnabled = prefs.bionicReading && langConfig.supportsBionic;
+
   const [readerMode, setReaderMode] = useState('eli5');
   const [studyTab, setStudyTab] = useState('quiz');
   const [activeGlossaryTerm, setActiveGlossaryTerm] = useState(
@@ -255,7 +264,7 @@ export default function DualPaneWorkspace({
           <AnnotatedSentence
             sentence={sentence}
             glossary={studyPack.glossary}
-            bionicEnabled={prefs.bionicReading}
+            bionicEnabled={effectiveBionicEnabled}
             isActiveSentence={isActive}
             activeWordRange={isActive ? ttsHighlight.wordRange : null}
             inlineTerm={inlinePopoverTerm}
@@ -327,7 +336,10 @@ export default function DualPaneWorkspace({
             <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 border border-[#E2E4E8] bg-[#F4F5F6]/70 text-[#5A5F66] rounded-sm shrink-0">
               {disciplineLabel}
             </span>
-            <h1 className="font-display text-sm sm:text-base font-semibold text-[#111214] truncate">
+            <h1
+              dir={langConfig.dir}
+              className="font-display text-sm sm:text-base font-semibold text-[#111214] truncate"
+            >
               {studyPack.title}
             </h1>
           </div>
@@ -336,11 +348,11 @@ export default function DualPaneWorkspace({
         {/* Audio, Mode & Reading Time Indicators */}
         <div className="flex items-center gap-2 text-xs text-[#5A5F66]">
           <span className="hidden sm:inline-block px-2 py-1 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF] text-[#111214]">
-            {sessionMode === 'live' ? 'Cloud AI' : 'Demo Pack'}
+            {sessionMode === 'live' ? 'Gemini' : 'Demo Pack'}
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-[#E2E4E8] rounded-sm bg-[#F4F5F6]/40">
             <Volume2 className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
-            <span>TTS · en-US</span>
+            <span>TTS · {langConfig.bcp47}</span>
           </span>
           <span className="hidden md:inline-block tabular-nums px-2.5 py-1 border border-[#E2E4E8] rounded-sm bg-[#FFFFFF]">
             {studyPack.readingTime} read
@@ -358,6 +370,7 @@ export default function DualPaneWorkspace({
           {/* Docked Instant Accessibility Toolbar */}
           <AccessibilityBar
             prefs={prefs}
+            bionicSupported={langConfig.supportsBionic}
             onUpdatePref={onUpdatePref}
             onReset={onResetPrefs}
           />
@@ -365,7 +378,8 @@ export default function DualPaneWorkspace({
           {/* Synchronized Text-to-Speech Player Bar (FR-07) */}
           <AudioPlayerBar
             sentences={flatSentences}
-            resetKey={`${studyPack.title}:${readerMode}`}
+            languageCode={langConfig.code}
+            resetKey={`${studyPack.title}:${readerMode}:${langConfig.code}`}
             onHighlightChange={handleHighlightChange}
           />
 
@@ -440,7 +454,7 @@ export default function DualPaneWorkspace({
               <div className="p-6 sm:p-8">
                 <div className={readingFontClass} style={readingTypographyStyle}>
                   {readerMode === 'eli5' && (
-                    <div className="max-w-[65ch] space-y-5">
+                    <div dir={langConfig.dir} className="max-w-[65ch] space-y-5">
                       {paragraphSentences.map((sentencesInP, idx) => (
                         <p key={idx}>{renderSentencesInParagraph(sentencesInP)}</p>
                       ))}
@@ -471,7 +485,9 @@ export default function DualPaneWorkspace({
                             >
                               {String(idx + 1).padStart(2, '0')}
                             </span>
-                            <span>{renderSentencesInParagraph(sentencesInP)}</span>
+                            <span dir={langConfig.dir} className="flex-1">
+                              {renderSentencesInParagraph(sentencesInP)}
+                            </span>
                           </li>
                         ))}
                       </ol>
@@ -479,7 +495,7 @@ export default function DualPaneWorkspace({
                   )}
 
                   {readerMode === 'source' && (
-                    <div className="max-w-[65ch] space-y-5">
+                    <div dir={langConfig.dir} className="max-w-[65ch] space-y-5">
                       {paragraphSentences.map((sentencesInP, idx) => (
                         <p key={idx}>{renderSentencesInParagraph(sentencesInP)}</p>
                       ))}
@@ -490,6 +506,7 @@ export default function DualPaneWorkspace({
                 {/* Inline Smart Glossary Popover (FR-06) */}
                 <GlossaryPopover
                   item={inlinePopoverItem}
+                  contentDir={langConfig.dir}
                   onClose={() => setInlinePopoverTerm(null)}
                 />
 
@@ -514,7 +531,7 @@ export default function DualPaneWorkspace({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 mb-4">
+                    <div dir={langConfig.dir} className="flex flex-wrap gap-2 mb-4">
                       {studyPack.glossary.map((item) => {
                         const isSelected = activeGlossaryTerm === item.term;
                         return (
@@ -553,10 +570,10 @@ export default function DualPaneWorkspace({
                         }}
                         className="p-4 border rounded-sm"
                       >
-                        <p className="text-sm font-semibold">
+                        <p dir={langConfig.dir} className="text-sm font-semibold">
                           {selectedGlossaryItem.term}
                         </p>
-                        <p className="mt-1 text-sm leading-relaxed">
+                        <p dir={langConfig.dir} className="mt-1 text-sm leading-relaxed">
                           {selectedGlossaryItem.definition}
                         </p>
                         <p
@@ -569,7 +586,7 @@ export default function DualPaneWorkspace({
                           >
                             Analogy:
                           </span>{' '}
-                          {selectedGlossaryItem.analogy}
+                          <span dir={langConfig.dir}>{selectedGlossaryItem.analogy}</span>
                         </p>
                       </div>
                     )}
@@ -634,6 +651,7 @@ export default function DualPaneWorkspace({
           <div hidden={studyTab !== 'quiz'}>
             <QuizPanel
               questions={studyPack.quiz}
+              contentDir={langConfig.dir}
               onQuizComplete={onQuizComplete}
             />
           </div>
@@ -641,6 +659,7 @@ export default function DualPaneWorkspace({
           <div hidden={studyTab !== 'flashcards'}>
             <FlashcardPanel
               cards={studyPack.flashcards}
+              contentDir={langConfig.dir}
               onCardReviewed={onCardReviewed}
             />
           </div>
@@ -650,6 +669,7 @@ export default function DualPaneWorkspace({
               title={studyPack.title}
               summaryPoints={studyPack.summaryPoints}
               glossary={studyPack.glossary}
+              languageCode={langConfig.code}
               isActiveTab={studyTab === 'feynman'}
               onFeynmanEvaluated={onFeynmanEvaluated}
             />

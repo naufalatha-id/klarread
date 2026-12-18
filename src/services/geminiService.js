@@ -1,5 +1,6 @@
 import { SAMPLE_MATERIALS, buildFallbackStudyPack } from '../data/sampleMaterials.js';
 import { evaluateFeynmanLocally } from '../utils/feynmanEvaluator.js';
+import { getLanguageConfig, normalizeLanguageCode } from '../utils/languageConfig.js';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const PROXY_ENDPOINT = '/.netlify/functions/gemini';
@@ -24,26 +25,25 @@ const STUDY_PACK_SCHEMA = {
   properties: {
     title: {
       type: 'STRING',
-      description: 'Concise editorial title in English (maximum 8 words).',
+      description: 'Concise editorial title in the target language (maximum 8 words).',
     },
     category: {
       type: 'STRING',
-      description:
-        'Short academic subject label in English (e.g., Computer Science, Biology, Law & Society, Economics).',
+      description: 'Short academic subject label in the target language.',
     },
     summaryPoints: {
       type: 'ARRAY',
-      description: '4 to 6 concise key takeaways in English.',
+      description: '4 to 6 concise key takeaways in the target language.',
       items: { type: 'STRING' },
     },
     eli5Text: {
       type: 'STRING',
       description:
-        '3 to 4 short, readable plain-language paragraphs in English separated by blank lines (\\n\\n).',
+        '3 to 4 short, readable plain-language paragraphs in the target language separated by blank lines (\\n\\n).',
     },
     glossary: {
       type: 'ARRAY',
-      description: '4 to 6 difficult academic terms with plain definitions and analogies.',
+      description: '4 to 6 difficult academic terms with plain definitions and analogies in the target language.',
       items: {
         type: 'OBJECT',
         required: ['term', 'definition', 'analogy'],
@@ -56,7 +56,7 @@ const STUDY_PACK_SCHEMA = {
     },
     quiz: {
       type: 'ARRAY',
-      description: '5 multiple-choice comprehension questions in English.',
+      description: '5 multiple-choice comprehension questions in the target language.',
       items: {
         type: 'OBJECT',
         required: ['question', 'options', 'correctIndex', 'explanation'],
@@ -73,7 +73,7 @@ const STUDY_PACK_SCHEMA = {
     },
     flashcards: {
       type: 'ARRAY',
-      description: '5 active-recall flashcards in English.',
+      description: '5 active-recall flashcards in the target language.',
       items: {
         type: 'OBJECT',
         required: ['front', 'back'],
@@ -107,7 +107,7 @@ const FEYNMAN_EVAL_SCHEMA = {
     feedback: {
       type: 'STRING',
       description:
-        'Concise, encouraging editorial feedback paragraph in US English highlighting strengths and next steps.',
+        'Concise, encouraging editorial feedback paragraph in the target language highlighting strengths and next steps.',
     },
   },
 };
@@ -316,14 +316,16 @@ function validateFeynmanResult(candidate) {
   return true;
 }
 
-function normalizeLiveStudyPack(validated, wordCount) {
+function normalizeLiveStudyPack(validated, wordCount, languageCode = 'en') {
   const category = validated.category.trim();
   const timestamp = Date.now();
+  const language = normalizeLanguageCode(languageCode);
 
   return {
     title: validated.title.trim(),
     category,
     discipline: category,
+    language,
     wordCount,
     readingTime: `${Math.max(1, Math.ceil(wordCount / 180))} min`,
     summaryPoints: validated.summaryPoints.map((s) => s.trim()),
@@ -361,6 +363,7 @@ function resolveDemoFallbackPack({ rawText, sampleId, title, category }) {
     return {
       ...pack,
       category: pack.category || pack.discipline,
+      language: 'en',
       wordCount: countWords(trimmedRaw || matchedSample.rawText),
     };
   }
@@ -371,6 +374,7 @@ function resolveDemoFallbackPack({ rawText, sampleId, title, category }) {
     title: title ? title.trim() : fallback.title,
     category: category ? category.trim() : fallback.discipline,
     discipline: category ? category.trim() : fallback.discipline,
+    language: 'en',
     wordCount: countWords(trimmedRaw),
   };
 }
@@ -486,15 +490,16 @@ async function callDirectDevGemini(promptText, responseSchema, temperature) {
   }
 }
 
-function buildStudyPackPrompt(boundedText) {
+function buildStudyPackPrompt(boundedText, languageCode = 'en') {
+  const langLabel = getLanguageConfig(languageCode).label;
   return [
-    'You are an inclusive academic educator creating accessible study materials strictly in US English (en-US).',
-    'Analyze the provided study passage and generate:',
+    `You are an inclusive academic educator creating accessible study materials strictly in ${langLabel}.`,
+    `Keep all JSON keys in English as defined by the schema, and write every value strictly in ${langLabel}:`,
     '1. title: concise editorial title (max 8 words).',
-    '2. category: short academic subject label (e.g., Computer Science, Biology, Law & Society, Economics).',
+    '2. category: short academic subject label.',
     '3. summaryPoints: 4 to 6 concise key takeaways.',
     '4. eli5Text: 3 to 4 clear, plain-language paragraphs separated by blank lines (\\n\\n).',
-    '5. glossary: 4 to 6 challenging terms appearing in the text or topic, each with a concise definition and concrete analogy.',
+    '5. glossary: 4 to 6 challenging terms appearing in the passage or topic, each with a concise definition and analogy.',
     '6. quiz: 5 multiple-choice questions, each with 4 options, valid 0-3 correctIndex, and concise explanation.',
     '7. flashcards: 5 active-recall flashcards (front prompt and back answer).',
     '',
@@ -503,7 +508,8 @@ function buildStudyPackPrompt(boundedText) {
   ].join('\n');
 }
 
-function buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation) {
+function buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation, languageCode = 'en') {
+  const langLabel = getLanguageConfig(languageCode).label;
   const referenceSummary = summaryPoints
     .map((point, idx) => `${idx + 1}. ${point}`)
     .join('\n');
@@ -512,8 +518,8 @@ function buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation) 
     .join('\n');
 
   return [
-    'You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in US English (en-US).',
-    'Compare the learner explanation against the reference takeaways and glossary.',
+    `You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in ${langLabel}.`,
+    `Keep JSON keys in English and write coveredConcepts, missedConcepts, and feedback strictly in ${langLabel}.`,
     'Grade generously for plain-language accuracy (do not penalize avoiding jargon if the concept is right), and clearly identify omitted ideas.',
     '',
     `TOPIC: ${title}`,
@@ -566,7 +572,9 @@ export async function generateStudyPack({
   sampleId = null,
   title,
   category,
+  language = 'en',
 }) {
+  const targetLang = normalizeLanguageCode(language);
   const raw = String(rawText || '').trim();
   const wasTruncated = raw.length > MAX_INPUT_CHARS;
   const boundedText = wasTruncated ? raw.slice(0, MAX_INPUT_CHARS) : raw;
@@ -575,12 +583,16 @@ export async function generateStudyPack({
   const truncationSuffix = wasTruncated
     ? ' Input exceeded 12,000 characters and was trimmed for fast processing.'
     : '';
+  const fallbackLangNote =
+    targetLang !== 'en'
+      ? ` Local offline fallback uses English templates (${getLanguageConfig(targetLang).label} generation requires Gemini).`
+      : '';
 
   const buildFallbackEnvelope = (reason) => ({
     pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
     mode: 'demo',
     fallbackReason: reason,
-    notice: `${formatFallbackNotice(reason, false)}${truncationSuffix}`,
+    notice: `${formatFallbackNotice(reason, false)}${fallbackLangNote}${truncationSuffix}`,
   });
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -588,21 +600,27 @@ export async function generateStudyPack({
       pack: resolveDemoFallbackPack({ rawText: boundedText, sampleId, title, category }),
       mode: 'demo',
       fallbackReason: 'offline',
-      notice: `Browser is offline — switched seamlessly to Demo Mode.${truncationSuffix}`,
+      notice: `Browser is offline — switched seamlessly to Demo Mode.${fallbackLangNote}${truncationSuffix}`,
     };
   }
 
   let outcome = { ok: false, reason: 'missing_api_key' };
 
   if (isProdRuntime()) {
-    outcome = await callGeminiProxy('studyPack', { rawText: boundedText });
+    outcome = await callGeminiProxy('studyPack', {
+      rawText: boundedText,
+      language: targetLang,
+    });
   } else if (isDevRuntime()) {
-    const proxyAttempt = await callGeminiProxy('studyPack', { rawText: boundedText });
+    const proxyAttempt = await callGeminiProxy('studyPack', {
+      rawText: boundedText,
+      language: targetLang,
+    });
     if (!proxyAttempt.unavailable) {
       outcome = proxyAttempt;
     } else {
       outcome = await callDirectDevGemini(
-        buildStudyPackPrompt(boundedText),
+        buildStudyPackPrompt(boundedText, targetLang),
         STUDY_PACK_SCHEMA,
         0.3
       );
@@ -618,7 +636,7 @@ export async function generateStudyPack({
   }
 
   return {
-    pack: normalizeLiveStudyPack(outcome.data, wordCount),
+    pack: normalizeLiveStudyPack(outcome.data, wordCount, targetLang),
     mode: 'live',
     fallbackReason: null,
     notice: wasTruncated
@@ -629,9 +647,9 @@ export async function generateStudyPack({
 
 /**
  * Evaluates a learner's Feynman explanation via the Netlify Function proxy (production)
- * or local dev Gemini endpoint, with deterministic local fallback.
+ * or local dev endpoint, with deterministic local fallback.
  *
- * @param {{ title?: string, summaryPoints?: string[], glossary?: Array<object>, learnerExplanation: string }} params
+ * @param {{ title?: string, summaryPoints?: string[], glossary?: Array<object>, learnerExplanation: string, language?: string }} params
  * @returns {Promise<{ result: object, mode: 'live' | 'demo', fallbackReason: string | null, notice: string | null }>}
  */
 export async function evaluateFeynmanExplanation({
@@ -639,7 +657,9 @@ export async function evaluateFeynmanExplanation({
   summaryPoints = [],
   glossary = [],
   learnerExplanation = '',
+  language = 'en',
 }) {
+  const targetLang = normalizeLanguageCode(language);
   const trimmedExplanation = String(learnerExplanation || '').trim();
   const boundedExplanation =
     trimmedExplanation.length > MAX_FEYNMAN_CHARS
@@ -653,12 +673,17 @@ export async function evaluateFeynmanExplanation({
       learnerExplanation: boundedExplanation,
     });
 
+  const fallbackLangNote =
+    targetLang !== 'en'
+      ? ` Local offline evaluation uses English keyword matching (${getLanguageConfig(targetLang).label} grading requires Gemini).`
+      : '';
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
       result: localFallback(),
       mode: 'demo',
       fallbackReason: 'offline',
-      notice: 'Browser is offline — evaluated locally without network access.',
+      notice: `Browser is offline — evaluated locally without network access.${fallbackLangNote}`,
     };
   }
 
@@ -667,6 +692,7 @@ export async function evaluateFeynmanExplanation({
     summaryPoints,
     glossary,
     learnerExplanation: boundedExplanation,
+    language: targetLang,
   };
 
   let outcome = { ok: false, reason: 'missing_api_key' };
@@ -679,7 +705,13 @@ export async function evaluateFeynmanExplanation({
       outcome = proxyAttempt;
     } else {
       outcome = await callDirectDevGemini(
-        buildFeynmanPrompt(title, summaryPoints, glossary, boundedExplanation),
+        buildFeynmanPrompt(
+          title,
+          summaryPoints,
+          glossary,
+          boundedExplanation,
+          targetLang
+        ),
         FEYNMAN_EVAL_SCHEMA,
         0.2
       );
@@ -692,7 +724,7 @@ export async function evaluateFeynmanExplanation({
       result: localFallback(),
       mode: 'demo',
       fallbackReason: reason,
-      notice: formatFallbackNotice(reason, true),
+      notice: `${formatFallbackNotice(reason, true)}${fallbackLangNote}`,
     };
   }
 

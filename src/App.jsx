@@ -18,6 +18,7 @@ export default function App() {
   const [workspaceStage, setWorkspaceStage] = useState('input'); // 'input' | 'study'
   const [inputText, setInputText] = useState('');
   const [selectedSampleId, setSelectedSampleId] = useState(null);
+  const [outputLanguage, setOutputLanguage] = useState('en');
   const [activeStudyPack, setActiveStudyPack] = useState(null);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -42,8 +43,12 @@ export default function App() {
     let active = true;
     probeLiveAIStatus().then((status) => {
       if (!active) return;
-      setAiConfigured(Boolean(status.configured));
+      const configured = Boolean(status.configured);
+      setAiConfigured(configured);
       setAiProbed(true);
+      if (!configured) {
+        setOutputLanguage('en');
+      }
     });
     return () => {
       active = false;
@@ -103,6 +108,7 @@ export default function App() {
         sampleId: matchedSample?.id ?? null,
         title: matchedSample?.title,
         category: matchedSample?.discipline,
+        language: matchedSample || !aiConfigured ? 'en' : outputLanguage,
       });
 
       const newSessionId = recordMaterialSession(result.pack, inputText);
@@ -113,6 +119,7 @@ export default function App() {
       if (result.fallbackReason === 'missing_api_key') {
         setAiConfigured(false);
         setAiProbed(true);
+        setOutputLanguage('en');
       }
       setDismissedNotice(false);
       setWorkspaceStage('study');
@@ -212,9 +219,11 @@ export default function App() {
           <InputHub
             inputText={inputText}
             selectedSampleId={selectedSampleId}
+            outputLanguage={aiConfigured ? outputLanguage : 'en'}
             isGenerating={isGenerating}
-            aiConfigured={aiConfigured}
+            isLiveAvailable={aiConfigured}
             onInputChange={handleInputChange}
+            onOutputLanguageChange={setOutputLanguage}
             onLoadSample={handleLoadSample}
             onClear={handleClearInput}
             onGenerate={handleGenerateStudyPack}

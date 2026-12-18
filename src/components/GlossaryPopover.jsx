@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { BookMarked, X } from 'lucide-react';
 
-export default function GlossaryPopover({ item, onClose }) {
+export default function GlossaryPopover({ item, contentDir = 'ltr', onClose }) {
   const popoverRef = useRef(null);
   const closeButtonRef = useRef(null);
 
@@ -52,7 +52,9 @@ export default function GlossaryPopover({ item, onClose }) {
             className="w-4 h-4 shrink-0"
             aria-hidden="true"
           />
-          <p className="text-sm font-semibold truncate">{item.term}</p>
+          <p dir={contentDir} className="text-sm font-semibold truncate">
+            {item.term}
+          </p>
         </div>
 
         <button
@@ -70,7 +72,9 @@ export default function GlossaryPopover({ item, onClose }) {
         </button>
       </div>
 
-      <p className="mt-2 text-sm leading-relaxed">{item.definition}</p>
+      <p dir={contentDir} className="mt-2 text-sm leading-relaxed">
+        {item.definition}
+      </p>
 
       <p
         style={{ color: 'var(--reader-muted)' }}
@@ -82,7 +86,7 @@ export default function GlossaryPopover({ item, onClose }) {
         >
           Analogy:
         </span>
-        {item.analogy}
+        <span dir={contentDir}>{item.analogy}</span>
       </p>
     </div>
   );

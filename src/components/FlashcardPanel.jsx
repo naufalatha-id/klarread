@@ -23,7 +23,11 @@ function getMasteryBadgeStyle(label) {
   return 'border-[#E2E4E8] bg-[#F4F5F6] text-[#111214]';
 }
 
-export default function FlashcardPanel({ cards = [], onCardReviewed }) {
+export default function FlashcardPanel({
+  cards = [],
+  contentDir = 'ltr',
+  onCardReviewed,
+}) {
   const [deck, setDeck] = useState(() => sortDeckByPriority(initializeDeck(cards)));
   const [currentCardIdx, setCurrentCardIdx] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -166,7 +170,10 @@ export default function FlashcardPanel({ cards = [], onCardReviewed }) {
           </span>
         </div>
 
-        <p className="my-4 font-display text-base font-medium text-[#111214] leading-relaxed">
+        <p
+          dir={contentDir}
+          className="my-4 font-display text-base font-medium text-[#111214] leading-relaxed w-full"
+        >
           {isFlipped ? activeCard.back : activeCard.front}
         </p>
 
@@ -221,7 +228,7 @@ export default function FlashcardPanel({ cards = [], onCardReviewed }) {
                   <span className="tabular-nums mr-2 text-[#0F766E]">
                     #{idx + 1}
                   </span>
-                  {card.front}
+                  <span dir={contentDir}>{card.front}</span>
                 </span>
                 <span className="tabular-nums shrink-0 text-[11px]">
                   {card.difficultyScore}/100

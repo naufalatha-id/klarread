@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { evaluateFeynmanExplanation } from '../services/geminiService';
+import { getLanguageConfig } from '../utils/languageConfig';
 
 const MIN_FEYNMAN_WORDS = 12;
 
@@ -39,9 +40,11 @@ export default function FeynmanPanel({
   title,
   summaryPoints = [],
   glossary = [],
+  languageCode = 'en',
   isActiveTab = true,
   onFeynmanEvaluated,
 }) {
+  const langConfig = getLanguageConfig(languageCode);
   const SpeechRecognitionCtor = getSpeechRecognitionConstructor();
   const isSpeechSupported = Boolean(SpeechRecognitionCtor);
 
@@ -105,7 +108,7 @@ export default function FeynmanPanel({
 
     try {
       const recognition = new SpeechRecognitionCtor();
-      recognition.lang = 'en-US';
+      recognition.lang = langConfig.bcp47;
       recognition.continuous = true;
       recognition.interimResults = true;
 
@@ -179,6 +182,7 @@ export default function FeynmanPanel({
         summaryPoints,
         glossary,
         learnerExplanation: explanationText,
+        language: langConfig.code,
       });
 
       setEvaluation(response);
@@ -269,7 +273,7 @@ export default function FeynmanPanel({
                     aria-hidden="true"
                     className="w-2 h-2 rounded-full bg-[#0F766E]"
                   />
-                  <span>Listening (en-US)</span>
+                  <span>Listening ({langConfig.bcp47})</span>
                 </span>
               )}
             </div>
@@ -297,6 +301,7 @@ export default function FeynmanPanel({
         <textarea
           ref={textareaRef}
           id="feynman-explanation-input"
+          dir={langConfig.dir}
           rows={5}
           value={explanationText}
           disabled={isEvaluating}
@@ -377,7 +382,10 @@ export default function FeynmanPanel({
             </div>
           </div>
 
-          <p className="text-xs sm:text-sm leading-relaxed text-[#111214]">
+          <p
+            dir={langConfig.dir}
+            className="text-xs sm:text-sm leading-relaxed text-[#111214]"
+          >
             {evaluation.result.feedback}
           </p>
 
@@ -402,7 +410,8 @@ export default function FeynmanPanel({
                       aria-hidden="true"
                     />
                     <span>
-                      <strong className="font-medium">Covered:</strong> {concept}
+                      <strong className="font-medium">Covered:</strong>{' '}
+                      <span dir={langConfig.dir}>{concept}</span>
                     </span>
                   </li>
                 ))}
@@ -428,7 +437,7 @@ export default function FeynmanPanel({
                     />
                     <span>
                       <strong className="font-medium text-[#111214]">Clarify:</strong>{' '}
-                      {concept}
+                      <span dir={langConfig.dir}>{concept}</span>
                     </span>
                   </li>
                 ))}

@@ -9,7 +9,7 @@ export function splitParagraphIntoSentences(paragraph) {
   const trimmed = String(paragraph || '').trim();
   if (!trimmed) return [];
 
-  const matches = trimmed.match(/[^.!?]+(?:[.!?]+|$)/g);
+  const matches = trimmed.match(/[^.!?。！？؟]+(?:[.!?。！？؟]+|$)/g);
   if (!matches) return [trimmed];
 
   return matches

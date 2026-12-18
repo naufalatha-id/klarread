@@ -1,29 +1,40 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   Check,
   FileText,
+  Globe,
   Loader2,
   Upload,
   X,
 } from 'lucide-react';
 import { SAMPLE_MATERIALS } from '../data/sampleMaterials';
+import {
+  SUPPORTED_LANGUAGES,
+  detectLanguageLocally,
+  getLanguageConfig,
+} from '../utils/languageConfig';
 
 const MIN_WORDS = 20;
 
 function countWords(text) {
   const trimmed = text.trim();
   if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
+  const cjkChars = trimmed.match(/[\u4E00-\u9FFF]/g) || [];
+  const withoutCjk = trimmed.replace(/[\u4E00-\u9FFF]+/g, ' ').trim();
+  const nonCjkWords = withoutCjk ? withoutCjk.split(/\s+/).length : 0;
+  return cjkChars.length + nonCjkWords;
 }
 
 export default function InputHub({
   inputText,
   selectedSampleId,
+  outputLanguage = 'en',
   isGenerating = false,
-  aiConfigured = false,
+  isLiveAvailable = false,
   onInputChange,
+  onOutputLanguageChange,
   onLoadSample,
   onClear,
   onGenerate,
@@ -32,6 +43,7 @@ export default function InputHub({
   const [fileFeedback, setFileFeedback] = useState('');
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [dismissedDetectedLang, setDismissedDetectedLang] = useState(null);
 
   const fileInputRef = useRef(null);
   const dragDepthRef = useRef(0);
@@ -39,9 +51,29 @@ export default function InputHub({
   const wordCount = countWords(inputText);
   const isBusy = isExtractingPdf || isGenerating;
 
+  const effectiveOutputLanguage = isLiveAvailable ? outputLanguage : 'en';
+
+  const detectedLangCode = useMemo(
+    () => (isLiveAvailable ? detectLanguageLocally(inputText) : null),
+    [inputText, isLiveAvailable]
+  );
+
+  const showLanguageSuggestion =
+    isLiveAvailable &&
+    Boolean(detectedLangCode) &&
+    detectedLangCode !== effectiveOutputLanguage &&
+    dismissedDetectedLang !== detectedLangCode &&
+    !isBusy;
+
+  const detectedLangConfig = detectedLangCode
+    ? getLanguageConfig(detectedLangCode)
+    : null;
+  const selectedLangConfig = getLanguageConfig(effectiveOutputLanguage);
+
   function handleTextChange(event) {
     setValidationError('');
     setFileFeedback('');
+    setDismissedDetectedLang(null);
     onInputChange(event.target.value);
   }
 
@@ -65,6 +97,7 @@ export default function InputHub({
       reader.onload = (loadEvent) => {
         const content = String(loadEvent.target?.result ?? '');
         setValidationError('');
+        setDismissedDetectedLang(null);
         setFileFeedback(`Loaded file: ${file.name}`);
         onInputChange(content);
       };
@@ -84,6 +117,7 @@ export default function InputHub({
     try {
       const { extractTextFromPdf } = await import('../utils/pdfExtractor.js');
       const result = await extractTextFromPdf(file);
+      setDismissedDetectedLang(null);
       onInputChange(result.text);
       setFileFeedback(
         result.wasTruncated
@@ -161,7 +195,9 @@ export default function InputHub({
   function handleSampleSelect(sample) {
     if (isBusy) return;
     setValidationError('');
+    setDismissedDetectedLang(null);
     setFileFeedback(`Loaded sample: ${sample.title}`);
+    onOutputLanguageChange?.('en');
     onLoadSample(sample);
   }
 
@@ -287,6 +323,7 @@ export default function InputHub({
                 onClick={() => {
                   setValidationError('');
                   setFileFeedback('');
+                  setDismissedDetectedLang(null);
                   onClear();
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#5A5F66] hover:text-[#111214] disabled:opacity-50 border border-transparent hover:border-[#E2E4E8] rounded-sm transition-colors duration-75"
@@ -313,6 +350,46 @@ export default function InputHub({
           />
         </div>
 
+        {/* Calm Language Detection Confirmation Strip */}
+        {showLanguageSuggestion && detectedLangConfig && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="px-4 sm:px-6 py-2.5 border-t border-[#E2E4E8] bg-[#0F766E]/[0.04] flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="inline-flex items-center gap-2 text-xs text-[#111214]">
+              <Globe className="w-3.5 h-3.5 text-[#0F766E] shrink-0" aria-hidden="true" />
+              <span>
+                Detected{' '}
+                <strong className="font-semibold">
+                  {detectedLangConfig.label}
+                </strong>{' '}
+                text — generate study pack in {detectedLangConfig.label}?
+              </span>
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onOutputLanguageChange?.(detectedLangCode);
+                  setDismissedDetectedLang(null);
+                }}
+                className="px-2.5 py-1 text-xs font-medium bg-[#0F766E] text-[#FFFFFF] rounded-sm hover:bg-[#0D655E] transition-colors duration-75"
+              >
+                Use {detectedLangConfig.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissedDetectedLang(detectedLangCode)}
+                className="px-2.5 py-1 text-xs font-medium bg-[#FFFFFF] text-[#5A5F66] border border-[#E2E4E8] rounded-sm hover:text-[#111214] transition-colors duration-75"
+              >
+                Keep {selectedLangConfig.label}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Footer Action Bar */}
         <div className="px-4 sm:px-6 py-3.5 border-t border-[#E2E4E8] bg-[#F4F5F6]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-h-[20px] flex items-center" aria-live="polite">
@@ -331,8 +408,8 @@ export default function InputHub({
               >
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                 <span>
-                  {aiConfigured
-                    ? 'Generating structured study pack via Cloud AI…'
+                  {isLiveAvailable
+                    ? `Generating structured study pack in ${selectedLangConfig.label} via Gemini…`
                     : 'Preparing Demo Mode study pack…'}
                 </span>
               </p>
@@ -353,30 +430,70 @@ export default function InputHub({
                 <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{fileFeedback}</span>
               </p>
-            ) : !aiConfigured ? (
+            ) : !isLiveAvailable ? (
               <p id="input-helper-status" className="text-xs text-[#5A5F66]">
                 Demo Mode active — zero external data storage.
               </p>
             ) : null}
           </div>
 
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[#0F766E] hover:bg-[#0D655E] disabled:opacity-60 active:translate-y-[1px] rounded-sm transition-all duration-75 shrink-0"
-          >
-            {isGenerating ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Generating Study Pack…</span>
-              </>
-            ) : (
-              <>
-                <span>Simplify &amp; Generate Study Pack</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+            <div className="inline-flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="output-language-select"
+                className="text-xs font-medium text-[#5A5F66] whitespace-nowrap"
+              >
+                Output Language
+              </label>
+              <select
+                id="output-language-select"
+                value={effectiveOutputLanguage}
+                disabled={isBusy || !isLiveAvailable}
+                title={
+                  !isLiveAvailable
+                    ? 'Connect Gemini API to enable multilingual output'
+                    : 'Select output language'
+                }
+                onChange={(event) => {
+                  setDismissedDetectedLang(null);
+                  onOutputLanguageChange?.(event.target.value);
+                }}
+                className="h-[38px] px-2.5 text-xs font-medium text-[#111214] bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm focus:border-[#0F766E] focus:outline-none disabled:bg-[#F4F5F6] disabled:text-[#5A5F66] disabled:opacity-80"
+              >
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+              {!isLiveAvailable && (
+                <span
+                  title="Connect Gemini API to enable multilingual output"
+                  className="text-[11px] text-[#5A5F66] whitespace-nowrap"
+                >
+                  English only in Demo Mode
+                </span>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-[#FFFFFF] bg-[#0F766E] hover:bg-[#0D655E] disabled:opacity-60 active:translate-y-[1px] rounded-sm transition-all duration-75 shrink-0"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Generating Study Pack…</span>
+                </>
+              ) : (
+                <>
+                  <span>Simplify &amp; Generate Study Pack</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </form>
 

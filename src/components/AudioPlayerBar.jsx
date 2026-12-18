@@ -1,27 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Square, Volume2 } from 'lucide-react';
+import { getLanguageConfig } from '../utils/languageConfig';
 
 const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5];
 
-function selectEnglishVoice(voices) {
+function selectVoiceForLanguage(voices, targetBcp47) {
   if (!Array.isArray(voices) || voices.length === 0) return null;
 
-  const enUsVoices = voices.filter(
-    (v) => v.lang && v.lang.toLowerCase() === 'en-us'
+  const targetLower = String(targetBcp47 || 'en-US').toLowerCase();
+  const baseCode = targetLower.split('-')[0];
+
+  const exactMatches = voices.filter(
+    (v) => v.lang && v.lang.toLowerCase() === targetLower
   );
-  if (enUsVoices.length > 0) {
+  if (exactMatches.length > 0) {
     return (
-      enUsVoices.find((v) => v.default) ||
-      enUsVoices.find((v) => v.localService) ||
-      enUsVoices[0]
+      exactMatches.find((v) => v.default) ||
+      exactMatches.find((v) => v.localService) ||
+      exactMatches[0]
     );
   }
 
-  const anyEnglish = voices.filter(
-    (v) => v.lang && v.lang.toLowerCase().startsWith('en')
-  );
-  if (anyEnglish.length > 0) {
-    return anyEnglish.find((v) => v.default) || anyEnglish[0];
+  const baseMatches = voices.filter((v) => {
+    if (!v.lang) return false;
+    const langLower = v.lang.toLowerCase();
+    return langLower === baseCode || langLower.startsWith(`${baseCode}-`);
+  });
+  if (baseMatches.length > 0) {
+    return baseMatches.find((v) => v.default) || baseMatches[0];
   }
 
   return null;
@@ -45,9 +51,11 @@ function resolveWordRange(sentenceText, charIndex, charLength) {
 
 export default function AudioPlayerBar({
   sentences,
+  languageCode = 'en',
   resetKey,
   onHighlightChange,
 }) {
+  const langConfig = getLanguageConfig(languageCode);
   const isSupported =
     typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
@@ -57,6 +65,7 @@ export default function AudioPlayerBar({
   const [speed, setSpeed] = useState(1.0);
   const [activeSentenceIdx, setActiveSentenceIdx] = useState(null);
   const [voices, setVoices] = useState([]);
+  const [voicesLoaded, setVoicesLoaded] = useState(false);
 
   const playbackGenRef = useRef(0);
   const activeSentenceRef = useRef(0);
@@ -74,7 +83,11 @@ export default function AudioPlayerBar({
 
     function syncVoices() {
       try {
-        setVoices(window.speechSynthesis.getVoices() || []);
+        const list = window.speechSynthesis.getVoices() || [];
+        setVoices(list);
+        if (list.length > 0) {
+          setVoicesLoaded(true);
+        }
       } catch {
         setVoices([]);
       }
@@ -141,10 +154,10 @@ export default function AudioPlayerBar({
       onHighlightChange({ sentenceIndex: index, wordRange: null });
 
       const utterance = new window.SpeechSynthesisUtterance(sentence.text);
-      utterance.lang = 'en-US';
+      utterance.lang = langConfig.bcp47;
       utterance.rate = chosenRate;
 
-      const selectedVoice = selectEnglishVoice(voicesRef.current);
+      const selectedVoice = selectVoiceForLanguage(voicesRef.current, langConfig.bcp47);
       if (selectedVoice) {
         utterance.voice = selectedVoice;
       }
@@ -184,7 +197,7 @@ export default function AudioPlayerBar({
         stopPlayback();
       }
     },
-    [isSupported, onHighlightChange, stopPlayback]
+    [isSupported, langConfig.bcp47, onHighlightChange, stopPlayback]
   );
 
   function handlePlay() {
@@ -249,88 +262,102 @@ export default function AudioPlayerBar({
     );
   }
 
+  const matchedVoice = useMemo(
+    () => selectVoiceForLanguage(voices, langConfig.bcp47),
+    [voices, langConfig.bcp47]
+  );
+  const showMissingVoiceNotice = voicesLoaded && voices.length > 0 && !matchedVoice;
+
   const totalSentences = sentences.length;
   const displayIndex = activeSentenceIdx !== null ? activeSentenceIdx + 1 : 0;
 
   return (
     <div
       aria-label="Synchronized audio player"
-      className="px-4 sm:px-6 py-2.5 bg-[#FFFFFF] border-b border-[#E2E4E8] text-[#111214] flex flex-wrap items-center justify-between gap-2.5"
+      className="px-4 sm:px-6 py-2.5 bg-[#FFFFFF] border-b border-[#E2E4E8] text-[#111214] space-y-1.5"
     >
-      {/* Left: Transport Controls */}
-      <div className="flex items-center gap-2">
-        {status === 'playing' ? (
-          <button
-            type="button"
-            onClick={handlePause}
-            aria-label="Pause audio playback"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-[#0F766E] text-[#FFFFFF] border border-[#0F766E] rounded-sm hover:bg-[#0D655E] transition-colors duration-75"
-          >
-            <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Pause</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handlePlay}
-            disabled={totalSentences === 0}
-            aria-label={status === 'paused' ? 'Resume audio playback' : 'Play audio read-aloud'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-[#0F766E] text-[#FFFFFF] border border-[#0F766E] rounded-sm hover:bg-[#0D655E] disabled:opacity-40 transition-colors duration-75"
-          >
-            <Play className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{status === 'paused' ? 'Resume' : 'Listen'}</span>
-          </button>
-        )}
-
-        {status !== 'idle' && (
-          <button
-            type="button"
-            onClick={stopPlayback}
-            aria-label="Stop audio playback"
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#111214] bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm hover:bg-[#F4F5F6] transition-colors duration-75"
-          >
-            <Square className="w-3 h-3" aria-hidden="true" />
-            <span>Stop</span>
-          </button>
-        )}
-
-        <span
-          aria-live="polite"
-          className="text-xs text-[#5A5F66] tabular-nums ml-1"
-        >
-          {status !== 'idle' && displayIndex > 0
-            ? `Sentence ${displayIndex} of ${totalSentences}`
-            : `en-US · ${totalSentences} ${totalSentences === 1 ? 'sentence' : 'sentences'}`}
-        </span>
-      </div>
-
-      {/* Right: Playback Speed Selector */}
-      <div
-        role="group"
-        aria-label="Playback speed"
-        className="inline-flex items-center border border-[#E2E4E8] rounded-sm overflow-hidden"
-      >
-        {SPEED_OPTIONS.map((rate, idx) => {
-          const isSelected = speed === rate;
-          return (
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* Left: Transport Controls */}
+        <div className="flex items-center gap-2">
+          {status === 'playing' ? (
             <button
-              key={rate}
               type="button"
-              aria-pressed={isSelected}
-              onClick={() => handleSpeedChange(rate)}
-              className={`px-2 py-1 text-[11px] font-medium tabular-nums transition-colors duration-75 ${
-                idx > 0 ? 'border-l border-[#E2E4E8]' : ''
-              } ${
-                isSelected
-                  ? 'bg-[#0F766E] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] text-[#5A5F66] hover:text-[#111214]'
-              }`}
+              onClick={handlePause}
+              aria-label="Pause audio playback"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-[#0F766E] text-[#FFFFFF] border border-[#0F766E] rounded-sm hover:bg-[#0D655E] transition-colors duration-75"
             >
-              {rate === 1 ? '1.0x' : rate === 1.5 ? '1.5x' : `${rate}x`}
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Pause</span>
             </button>
-          );
-        })}
+          ) : (
+            <button
+              type="button"
+              onClick={handlePlay}
+              disabled={totalSentences === 0}
+              aria-label={status === 'paused' ? 'Resume audio playback' : 'Play audio read-aloud'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-[#0F766E] text-[#FFFFFF] border border-[#0F766E] rounded-sm hover:bg-[#0D655E] disabled:opacity-40 transition-colors duration-75"
+            >
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{status === 'paused' ? 'Resume' : 'Listen'}</span>
+            </button>
+          )}
+
+          {status !== 'idle' && (
+            <button
+              type="button"
+              onClick={stopPlayback}
+              aria-label="Stop audio playback"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#111214] bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm hover:bg-[#F4F5F6] transition-colors duration-75"
+            >
+              <Square className="w-3 h-3" aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+          )}
+
+          <span
+            aria-live="polite"
+            className="text-xs text-[#5A5F66] tabular-nums ml-1"
+          >
+            {status !== 'idle' && displayIndex > 0
+              ? `Sentence ${displayIndex} of ${totalSentences}`
+              : `${langConfig.bcp47} · ${totalSentences} ${totalSentences === 1 ? 'sentence' : 'sentences'}`}
+          </span>
+        </div>
+
+        {/* Right: Playback Speed Selector */}
+        <div
+          role="group"
+          aria-label="Playback speed"
+          className="inline-flex items-center border border-[#E2E4E8] rounded-sm overflow-hidden"
+        >
+          {SPEED_OPTIONS.map((rate, idx) => {
+            const isSelected = speed === rate;
+            return (
+              <button
+                key={rate}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleSpeedChange(rate)}
+                className={`px-2 py-1 text-[11px] font-medium tabular-nums transition-colors duration-75 ${
+                  idx > 0 ? 'border-l border-[#E2E4E8]' : ''
+                } ${
+                  isSelected
+                    ? 'bg-[#0F766E] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] text-[#5A5F66] hover:text-[#111214]'
+                }`}
+              >
+                {rate === 1 ? '1.0x' : rate === 1.5 ? '1.5x' : `${rate}x`}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {showMissingVoiceNotice && (
+        <p role="status" className="text-[11px] text-[#5A5F66]">
+          No {langConfig.label} ({langConfig.bcp47}) speech voice is installed on this device — browser default voice will be used.
+        </p>
+      )}
     </div>
   );
 }

@@ -8,7 +8,11 @@ import {
   XCircle,
 } from 'lucide-react';
 
-export default function QuizPanel({ questions = [], onQuizComplete }) {
+export default function QuizPanel({
+  questions = [],
+  contentDir = 'ltr',
+  onQuizComplete,
+}) {
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const loggedAttemptRef = useRef(false);
@@ -127,7 +131,10 @@ export default function QuizPanel({ questions = [], onQuizComplete }) {
       )}
 
       {/* Question Prompt */}
-      <h2 className="font-display text-base font-semibold text-[#111214] leading-snug mb-4">
+      <h2
+        dir={contentDir}
+        className="font-display text-base font-semibold text-[#111214] leading-snug mb-4"
+      >
         {activeQuestion.question}
       </h2>
 
@@ -161,11 +168,13 @@ export default function QuizPanel({ questions = [], onQuizComplete }) {
               onClick={() => handleSelectAnswer(activeQuestion.id, optionIdx)}
               className={`w-full text-left p-3.5 border rounded-sm text-sm leading-snug flex items-start justify-between gap-3 transition-colors duration-75 ${stateClasses}`}
             >
-              <span className="flex items-start gap-2.5">
-                <span className="text-xs font-semibold text-[#5A5F66] tabular-nums mt-0.5">
+              <span className="flex items-start gap-2.5 min-w-0 flex-1">
+                <span className="text-xs font-semibold text-[#5A5F66] tabular-nums mt-0.5 shrink-0">
                   {String.fromCharCode(65 + optionIdx)}.
                 </span>
-                <span>{optionText}</span>
+                <span dir={contentDir} className="flex-1">
+                  {optionText}
+                </span>
               </span>
 
               {hasAnswered && isCorrect && (
@@ -194,7 +203,7 @@ export default function QuizPanel({ questions = [], onQuizComplete }) {
           <span className="font-semibold text-[#0F766E] uppercase tracking-[0.04em] mr-1.5">
             Rationale:
           </span>
-          {activeQuestion.rationale}
+          <span dir={contentDir}>{activeQuestion.rationale}</span>
         </div>
       )}
 

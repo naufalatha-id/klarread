@@ -40,7 +40,12 @@ const THEME_OPTIONS = [
   },
 ];
 
-export default function AccessibilityBar({ prefs, onUpdatePref, onReset }) {
+export default function AccessibilityBar({
+  prefs,
+  bionicSupported = true,
+  onUpdatePref,
+  onReset,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isDefault =
@@ -80,10 +85,17 @@ export default function AccessibilityBar({ prefs, onUpdatePref, onReset }) {
           <button
             type="button"
             aria-pressed={prefs.bionicReading}
+            title={
+              bionicSupported
+                ? 'Toggle Bionic Reading fixation prefixes'
+                : 'Bionic Reading skipped for Arabic / Chinese scripts'
+            }
             onClick={() => onUpdatePref('bionicReading', !prefs.bionicReading)}
             className={`px-2 py-1 text-[11px] font-medium border rounded-sm transition-colors duration-75 ${
-              prefs.bionicReading
+              prefs.bionicReading && bionicSupported
                 ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF]'
+                : !bionicSupported
+                ? 'border-[#E2E4E8] bg-[#F4F5F6] text-[#5A5F66]'
                 : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214]'
             }`}
           >
@@ -151,10 +163,16 @@ export default function AccessibilityBar({ prefs, onUpdatePref, onReset }) {
               type="button"
               aria-pressed={prefs.bionicReading}
               onClick={() => onUpdatePref('bionicReading', !prefs.bionicReading)}
-              title="Toggle Bionic Reading fixation prefixes"
+              title={
+                bionicSupported
+                  ? 'Toggle Bionic Reading fixation prefixes'
+                  : 'Bionic Reading skipped for Arabic / Chinese scripts'
+              }
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border rounded-sm transition-colors duration-75 ${
-                prefs.bionicReading
+                prefs.bionicReading && bionicSupported
                   ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF]'
+                  : !bionicSupported
+                  ? 'border-[#E2E4E8] bg-[#F4F5F6] text-[#5A5F66]'
                   : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
               }`}
             >

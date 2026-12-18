@@ -3,6 +3,26 @@ const UPSTREAM_TIMEOUT_MS = 9500;
 const MAX_STUDY_INPUT_CHARS = 12000;
 const MAX_FEYNMAN_INPUT_CHARS = 4000;
 
+const TARGET_LANGUAGES = {
+  en: 'US English (en-US)',
+  id: 'Bahasa Indonesia',
+  fr: 'French (Français)',
+  es: 'Spanish (Español)',
+  ar: 'Modern Standard Arabic (العربية)',
+  ru: 'Russian (Русский)',
+  zh: 'Simplified Chinese (中文)',
+};
+
+function normalizeLanguageCode(code) {
+  if (typeof code === 'string') {
+    const normalized = code.trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(TARGET_LANGUAGES, normalized)) {
+      return normalized;
+    }
+  }
+  return 'en';
+}
+
 const STUDY_PACK_SCHEMA = {
   type: 'OBJECT',
   required: [
@@ -17,26 +37,26 @@ const STUDY_PACK_SCHEMA = {
   properties: {
     title: {
       type: 'STRING',
-      description: 'Concise editorial title in English (maximum 8 words).',
+      description: 'Concise editorial title in the target language (maximum 8 words).',
     },
     category: {
       type: 'STRING',
       description:
-        'Short academic subject label in English (e.g., Computer Science, Biology, Law & Society, Economics).',
+        'Short academic subject label in the target language.',
     },
     summaryPoints: {
       type: 'ARRAY',
-      description: '4 to 6 concise key takeaways in English.',
+      description: '4 to 6 concise key takeaways in the target language.',
       items: { type: 'STRING' },
     },
     eli5Text: {
       type: 'STRING',
       description:
-        '3 to 4 short, readable plain-language paragraphs in English separated by blank lines (\\n\\n).',
+        '3 to 4 short, readable plain-language paragraphs in the target language separated by blank lines (\\n\\n).',
     },
     glossary: {
       type: 'ARRAY',
-      description: '4 to 6 difficult academic terms with plain definitions and analogies.',
+      description: '4 to 6 difficult academic terms with plain definitions and analogies in the target language.',
       items: {
         type: 'OBJECT',
         required: ['term', 'definition', 'analogy'],
@@ -49,7 +69,7 @@ const STUDY_PACK_SCHEMA = {
     },
     quiz: {
       type: 'ARRAY',
-      description: '5 multiple-choice comprehension questions in English.',
+      description: '5 multiple-choice comprehension questions in the target language.',
       items: {
         type: 'OBJECT',
         required: ['question', 'options', 'correctIndex', 'explanation'],
@@ -66,7 +86,7 @@ const STUDY_PACK_SCHEMA = {
     },
     flashcards: {
       type: 'ARRAY',
-      description: '5 active-recall flashcards in English.',
+      description: '5 active-recall flashcards in the target language.',
       items: {
         type: 'OBJECT',
         required: ['front', 'back'],
@@ -100,7 +120,7 @@ const FEYNMAN_EVAL_SCHEMA = {
     feedback: {
       type: 'STRING',
       description:
-        'Concise, encouraging editorial feedback paragraph in US English highlighting strengths and next steps.',
+        'Concise, encouraging editorial feedback paragraph in the target language highlighting strengths and next steps.',
     },
   },
 };
@@ -206,16 +226,17 @@ function validateFeynmanResult(candidate) {
   return true;
 }
 
-function buildStudyPackPrompt(rawText) {
+function buildStudyPackPrompt(rawText, languageCode) {
   const boundedText = rawText.trim().slice(0, MAX_STUDY_INPUT_CHARS);
+  const targetLanguage = TARGET_LANGUAGES[languageCode] || TARGET_LANGUAGES.en;
   return [
-    'You are an inclusive academic educator creating accessible study materials strictly in US English (en-US).',
-    'Analyze the provided study passage and generate:',
+    `You are an inclusive academic educator creating accessible study materials strictly in ${targetLanguage}.`,
+    `Keep all JSON keys in English as defined by the schema, and write every value strictly in ${targetLanguage}:`,
     '1. title: concise editorial title (max 8 words).',
-    '2. category: short academic subject label (e.g., Computer Science, Biology, Law & Society, Economics).',
+    '2. category: short academic subject label.',
     '3. summaryPoints: 4 to 6 concise key takeaways.',
     '4. eli5Text: 3 to 4 clear, plain-language paragraphs separated by blank lines (\\n\\n).',
-    '5. glossary: 4 to 6 challenging terms appearing in the text or topic, each with a concise definition and concrete analogy.',
+    '5. glossary: 4 to 6 challenging terms appearing in the passage or topic, each with a concise definition and analogy.',
     '6. quiz: 5 multiple-choice questions, each with 4 options, valid 0-3 correctIndex, and concise explanation.',
     '7. flashcards: 5 active-recall flashcards (front prompt and back answer).',
     '',
@@ -224,7 +245,8 @@ function buildStudyPackPrompt(rawText) {
   ].join('\n');
 }
 
-function buildFeynmanPrompt(payload) {
+function buildFeynmanPrompt(payload, languageCode) {
+  const targetLanguage = TARGET_LANGUAGES[languageCode] || TARGET_LANGUAGES.en;
   const title = isNonEmptyString(payload.title) ? payload.title.trim() : 'Study Material';
   const summaryPoints = Array.isArray(payload.summaryPoints)
     ? payload.summaryPoints.filter(isNonEmptyString)
@@ -251,8 +273,8 @@ function buildFeynmanPrompt(payload) {
     .join('\n');
 
   return [
-    'You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in US English (en-US).',
-    'Compare the learner explanation against the reference takeaways and glossary.',
+    `You are an inclusive academic tutor evaluating a student using the Feynman Technique strictly in ${targetLanguage}.`,
+    `Keep JSON keys in English and write coveredConcepts, missedConcepts, and feedback strictly in ${targetLanguage}.`,
     'Grade generously for plain-language accuracy (do not penalize avoiding jargon if the concept is right), and clearly identify omitted ideas.',
     '',
     `TOPIC: ${title}`,
@@ -317,14 +339,16 @@ export default async (req) => {
     return jsonResponse({ error: 'invalid_payload' }, 400);
   }
 
+  const languageCode = normalizeLanguageCode(payload.language);
+
   if (!apiKey) {
-    return jsonResponse({ error: 'missing_api_key' }, 503);
+    return jsonResponse({ error: 'missing_api_key', language: languageCode }, 503);
   }
 
   const promptText =
     action === 'studyPack'
-      ? buildStudyPackPrompt(payload.rawText)
-      : buildFeynmanPrompt(payload);
+      ? buildStudyPackPrompt(payload.rawText, languageCode)
+      : buildFeynmanPrompt(payload, languageCode);
   const responseSchema =
     action === 'studyPack' ? STUDY_PACK_SCHEMA : FEYNMAN_EVAL_SCHEMA;
   const temperature = action === 'studyPack' ? 0.3 : 0.2;
@@ -388,7 +412,7 @@ export default async (req) => {
       return jsonResponse({ error: 'invalid_upstream_schema' }, 502);
     }
 
-    return jsonResponse({ data: parsed, model }, 200);
+    return jsonResponse({ data: parsed, model, language: languageCode }, 200);
   } catch (error) {
     if (error && error.name === 'AbortError') {
       return jsonResponse({ error: 'upstream_timeout' }, 502);
