@@ -439,9 +439,14 @@ export default function DualPaneWorkspace({
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs py-2"
               >
                 <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>
-                  {prefs.readingRuler ? 'Ruler Active (↑/↓)' : 'Reading Canvas'}
-                </span>
+                {prefs.readingRuler ? (
+                  <>
+                    <span className="md:hidden">Reading Canvas</span>
+                    <span className="hidden md:inline">Ruler Active (↑/↓)</span>
+                  </>
+                ) : (
+                  <span>Reading Canvas</span>
+                )}
               </span>
             </div>
 

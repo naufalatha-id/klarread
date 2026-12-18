@@ -91,7 +91,7 @@ export default function AccessibilityBar({
                 : 'Bionic Reading skipped for Arabic / Chinese scripts'
             }
             onClick={() => onUpdatePref('bionicReading', !prefs.bionicReading)}
-            className={`px-2 py-1 text-[11px] font-medium border rounded-sm transition-colors duration-75 ${
+            className={`px-2.5 py-1 text-[11px] font-medium border rounded-sm transition-colors duration-75 ${
               prefs.bionicReading && bionicSupported
                 ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF]'
                 : !bionicSupported
@@ -100,18 +100,6 @@ export default function AccessibilityBar({
             }`}
           >
             Bionic
-          </button>
-          <button
-            type="button"
-            aria-pressed={prefs.readingRuler}
-            onClick={() => onUpdatePref('readingRuler', !prefs.readingRuler)}
-            className={`px-2 py-1 text-[11px] font-medium border rounded-sm transition-colors duration-75 ${
-              prefs.readingRuler
-                ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF]'
-                : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214]'
-            }`}
-          >
-            Ruler
           </button>
         </div>
       </div>
@@ -185,7 +173,7 @@ export default function AccessibilityBar({
               aria-pressed={prefs.readingRuler}
               onClick={() => onUpdatePref('readingRuler', !prefs.readingRuler)}
               title="Toggle Reading Ruler focus spotlight"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border rounded-sm transition-colors duration-75 ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border rounded-sm transition-colors duration-75 ${
                 prefs.readingRuler
                   ? 'border-[#0F766E] bg-[#0F766E] text-[#FFFFFF]'
                   : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'

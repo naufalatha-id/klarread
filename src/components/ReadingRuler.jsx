@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export default function ReadingRuler({
   enabled,
@@ -12,6 +12,34 @@ export default function ReadingRuler({
   const currentYRef = useRef(24);
   const pendingClientYRef = useRef(null);
 
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    setIsDesktopViewport(mediaQuery.matches);
+
+    function handleViewportChange(event) {
+      setIsDesktopViewport(event.matches);
+    }
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleViewportChange);
+      return () => mediaQuery.removeEventListener('change', handleViewportChange);
+    }
+
+    mediaQuery.addListener(handleViewportChange);
+    return () => mediaQuery.removeListener(handleViewportChange);
+  }, []);
+
+  const isActive = Boolean(enabled) && isDesktopViewport;
   const bandHeight = Math.round(fontSize * lineHeight * 1.45);
   const keyboardStep = Math.max(18, Math.round(fontSize * lineHeight));
 
@@ -29,13 +57,13 @@ export default function ReadingRuler({
     [bandHeight]
   );
 
-  // Sync ruler position when enabled or typography dimensions change
+  // Sync ruler position when active or typography dimensions change
   useEffect(() => {
-    if (!enabled) return;
+    if (!isActive) return;
     applyBandPosition(currentYRef.current);
-  }, [enabled, bandHeight, applyBandPosition]);
+  }, [isActive, bandHeight, applyBandPosition]);
 
-  // Cancel any scheduled animation frame on unmount or disable
+  // Cancel any scheduled animation frame on unmount or when inactive
   useEffect(() => {
     return () => {
       if (rafIdRef.current !== null) {
@@ -43,10 +71,10 @@ export default function ReadingRuler({
         rafIdRef.current = null;
       }
     };
-  }, [enabled]);
+  }, [isActive]);
 
   function handleMouseMove(event) {
-    if (!enabled) return;
+    if (!isActive) return;
     pendingClientYRef.current = event.clientY;
 
     if (rafIdRef.current !== null) return;
@@ -63,7 +91,7 @@ export default function ReadingRuler({
   }
 
   function handleKeyDown(event) {
-    if (!enabled) return;
+    if (!isActive) return;
     const tag = event.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -79,11 +107,11 @@ export default function ReadingRuler({
   return (
     <div
       ref={containerRef}
-      tabIndex={enabled ? 0 : undefined}
+      tabIndex={isActive ? 0 : undefined}
       onMouseMove={handleMouseMove}
       onKeyDown={handleKeyDown}
       aria-label={
-        enabled
+        isActive
           ? 'Reading surface with active Reading Ruler. Use Up and Down arrow keys or move pointer to shift spotlight.'
           : undefined
       }
@@ -91,10 +119,10 @@ export default function ReadingRuler({
     >
       {children}
 
-      {enabled && (
+      {isActive && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+          className="hidden md:block pointer-events-none absolute inset-0 z-10 overflow-hidden"
         >
           <div
             ref={bandWrapperRef}
