@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, EyeOff, Pause, Play, RotateCcw, TimerOff, X } from 'lucide-react';
+import { Clock, EyeOff, Pause, Play, RotateCcw, TimerOff, Volume2, X } from 'lucide-react';
 
 const NAV_TABS = [
   { id: 'workspace', label: 'Workspace' },
@@ -13,6 +13,8 @@ export default function Header({
   pomodoro,
   showTimerClock = true,
   onToggleTimerClock,
+  timerSoundEnabled = true,
+  onToggleTimerSound,
   isStudyingInWorkspace = false,
   aiConfigured = false,
   aiProbed = false,
@@ -309,6 +311,32 @@ export default function Header({
                     </span>
                     <span className="text-[11px] font-medium uppercase shrink-0">
                       {!showTimerClock ? 'On' : 'Off'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={timerSoundEnabled}
+                    onClick={onToggleTimerSound}
+                    className={`w-full py-2 px-3 border rounded-sm text-left flex items-center justify-between gap-2 transition-colors duration-75 ${
+                      timerSoundEnabled
+                        ? 'border-[#0F766E] bg-[#0F766E]/[0.06] text-[#0F766E]'
+                        : 'border-[#E2E4E8] bg-[#FFFFFF] text-[#111214] hover:bg-[#F4F5F6]'
+                    }`}
+                  >
+                    <span className="flex items-start gap-2 min-w-0">
+                      <Volume2 className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium">
+                          Timer Chime
+                        </span>
+                        <span className="block text-[11px] text-[#5A5F66] leading-tight mt-0.5">
+                          Soft sound when timer ends
+                        </span>
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-medium uppercase shrink-0">
+                      {timerSoundEnabled ? 'On' : 'Off'}
                     </span>
                   </button>
                 </div>

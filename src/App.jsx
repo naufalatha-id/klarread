@@ -3,6 +3,7 @@ import Header from './components/Header';
 import InputHub from './components/InputHub';
 import DualPaneWorkspace from './components/DualPaneWorkspace';
 import ProgressInsights from './components/ProgressInsights';
+import Footer from './components/Footer';
 import { SAMPLE_MATERIALS } from './data/sampleMaterials';
 import { usePomodoro } from './hooks/usePomodoro';
 import { useReadingPrefs } from './hooks/useReadingPrefs';
@@ -63,16 +64,21 @@ export default function App() {
   const pomodoro = usePomodoro({
     activeSessionId,
     isStudyingInWorkspace,
+    timerSoundEnabled: prefs.timerSoundEnabled,
     onAddFocusSeconds: addFocusSeconds,
   });
 
   const handleResetReadingPrefs = useCallback(() => {
     const keepClock = prefs.showTimerClock;
+    const keepSound = prefs.timerSoundEnabled;
     resetPrefs();
     if (!keepClock) {
       updatePref('showTimerClock', false);
     }
-  }, [prefs.showTimerClock, resetPrefs, updatePref]);
+    if (!keepSound) {
+      updatePref('timerSoundEnabled', false);
+    }
+  }, [prefs.showTimerClock, prefs.timerSoundEnabled, resetPrefs, updatePref]);
 
   function handleInputChange(nextText) {
     setInputText(nextText);
@@ -186,6 +192,10 @@ export default function App() {
         onToggleTimerClock={() =>
           updatePref('showTimerClock', !prefs.showTimerClock)
         }
+        timerSoundEnabled={prefs.timerSoundEnabled}
+        onToggleTimerSound={() =>
+          updatePref('timerSoundEnabled', !prefs.timerSoundEnabled)
+        }
         isStudyingInWorkspace={isStudyingInWorkspace}
         aiConfigured={aiConfigured}
         aiProbed={aiProbed}
@@ -230,6 +240,8 @@ export default function App() {
           />
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

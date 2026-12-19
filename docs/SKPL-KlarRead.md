@@ -5,7 +5,7 @@
 | Document Attribute | Official Specification |
 | :--- | :--- |
 | **Document ID** | `SRS-KLR-2026-001` |
-| **Document Version** | `2.2 (Vercel Migration & Custom Domain)` |
+| **Document Version** | `2.3 (Brand Logo, Pomodoro Chime & Footer Polish)` |
 | **Reference Standards** | ISO/IEC/IEEE 29148:2011 & IEEE Std 830-1998 |
 | **Target Competition** | Code for Humanity — Devpost (Global Online Hackathon) |
 | **Hackathon Track** | Education + Web + Machine Learning/AI |
@@ -25,7 +25,7 @@ This Software Requirements Specification (SRS) defines the functional requiremen
 **KlarRead** is an inclusive web application that transforms dense learning materials (PDFs, articles, or lecture notes) into a **Specialized Inclusive Learning Workspace**. It is tailored for learners facing reading or focus barriers (dyslexia, ADHD, low-vision, slow learners, and auditory learners) while directly addressing **self-measurement** and **reducing learning waste** (eliminating study hours lost to inaccessible, overly complex texts).
 
 * **In-Scope (Release v1.0 — Post-Deployment Refinement):**
-  * **Client-Side Web App (React + Vite + Tailwind CSS):** Runs in the browser with zero installation or mandatory login.
+  * **Client-Side Web App (React + Vite + Tailwind CSS):** Runs in the browser with zero installation or mandatory login, paired with a calm 3-step overview strip in the Input Hub and a minimal editorial footer (`Footer.jsx`).
   * **Dual-Pane Smart Workspace:** Left pane for adaptive reading (plain language, *Reading Ruler* on `>= 768px` viewports, script-aware *Bionic Reading*, *Dyslexia Mode*, inline glossary) and right pane for active recall (*Auto-Quiz*, *Adaptive Flashcards*, *Feynman Voice Check*).
   * **Opt-In Multilingual Support (7 Languages):** English (`en`, default), Bahasa Indonesia (`id`), Français (`fr`), Español (`es`), العربية (`ar` with RTL study content), Русский (`ru`), and 中文 (`zh`), paired with zero-cost local language detection (`detectLanguageLocally`) and automatic English lock when running in Demo Mode.
   * **Audio & Speech Integration:** Synchronized *Text-to-Speech* powered by the native `Web Speech API` (`bcp47`-synced) and oral comprehension verification (*Speech-to-Text*).
@@ -89,7 +89,7 @@ All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/
 | FR ID | Functional Requirement Statement | Priority (MoSCoW) | Innovation / Value Proposition |
 | :--- | :--- | :--- | :--- |
 | **FR-11** | The system shall log **Self-Measurement** metrics to `localStorage` (`klarread_history`): total materials simplified, average quiz score, active focus minutes, flashcards reviewed, Feynman checks, and a **Weak-Topic Alert** highlighting the lowest-scoring topic. | Must Have | Directly satisfies self-measurement & waste-reduction goals. |
-| **FR-12** | The system should provide an integrated **Focus Pomodoro Timer** (`25:00` focus / `05:00` break) inside the header with a workspace-scoped **Dim Study Panel** toggle (`"Dims quiz & recall panel while reading"`, shown only inside the Dual-Pane Workspace) and a persistent **Hide Clock** toggle (`showTimerClock` in `klarread_prefs`) replacing ticking digits with a static `Focus` / `Break` label. | Should Have | Supports learner mental wellbeing without visual timer anxiety. |
+| **FR-12** | The system should provide an integrated **Focus Pomodoro Timer** (`25:00` focus / `05:00` break) inside the header featuring a workspace-scoped **Dim Study Panel** toggle (`"Dims quiz & recall panel while reading"`, shown only inside the Dual-Pane Workspace), a persistent **Hide Clock** toggle (`showTimerClock` in `klarread_prefs`) replacing ticking digits with a static `Focus` / `Break` label, and an optional sensory-friendly Web Audio completion chime (`timerSoundEnabled` persisted in `klarread_prefs` with mute toggle). | Should Have | Supports learner mental wellbeing without visual timer anxiety or external audio dependencies. |
 | **FR-13** | The system shall include a **Graceful Fallback Mode**, a **Sample Materials Grid** (3 English academic samples: Computer Science, Biology, Law & Society), a calm header (hiding the `Live AI` badge when connected and surfacing `Demo Mode` only when unconfigured or on fallback), and Demo Mode `Output Language` locking to `English` so the app never crashes without an API key. | Must Have | Guarantees zero-crash evaluation for hackathon judges. |
 
 ---
@@ -219,7 +219,7 @@ flowchart TD
 | **FR-06** | Inline Smart Glossary (`dir`-aware popover) | `UC-03` | `TC-FR-06`: Verify Unicode boundary highlighting, `Escape`/outside-click close, and RTL rendering in Arabic. |
 | **FR-07** | Synchronized `bcp47` TTS + variable speed control | `UC-06` | `TC-FR-07`: Verify `bcp47` audio playback, `0.75x–1.5x` speed switching, and missing-voice inline notice. |
 | **FR-08, FR-09, FR-10** | Auto-quiz, adaptive flashcards, & Feynman Voice Check | `UC-07`, `UC-08` | `TC-FR-08`: Verify accurate scoring, SM-2 queue re-sorting, and `SpeechRecognition` / `Local Evaluation` fallback. |
-| **FR-11, FR-12** | Self-Measurement dashboard, *Weak-Topic Alert*, Pomodoro `Dim Study Panel`, & `Hide Clock` | `UC-09` | `TC-FR-11`: Verify `klarread_history` & `showTimerClock` persistence across reloads and workspace-only `Dim Study Panel`. |
+| **FR-11, FR-12** | Self-Measurement dashboard, *Weak-Topic Alert*, Pomodoro `Dim Study Panel`, `Hide Clock`, & Web Audio chime | `UC-09` | `TC-FR-11`: Verify `klarread_history`, `showTimerClock`, & `timerSoundEnabled` persistence across reloads and workspace-only `Dim Study Panel`. |
 | **FR-13** | Graceful fallback, calm header, & sample materials | `UC-02` | `TC-FR-13`: Disconnect API key; verify `Demo Mode` pill, English language lock, and zero-crash fallback. |
 | **NFR-A-01, NFR-S-01** | WCAG 2.1 AA contrast (`≥ 4.5:1`) & server-side proxy key safety | Global UI & Proxy | `TC-NFR-S1`: Audit `dist/` for zero leaked keys and verify `api/gemini.js` status/error handling. |
 

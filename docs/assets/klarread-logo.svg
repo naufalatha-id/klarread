@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" role="img" aria-label="KlarRead — Inclusive AI Study Reader &amp; Focus Companion">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#09101E"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="leftPage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="55%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <linearGradient id="upperBack" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="upperFront" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="lowerBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="lowerFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="60%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <radialGradient id="sparkGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer dark banner card & subtle 1px inner border -->
+  <rect width="960" height="280" rx="20" fill="url(#bg)"/>
+  <rect x="0.5" y="0.5" width="959" height="279" rx="19.5" fill="none" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="165" cy="140" r="140" fill="url(#aura)"/>
+
+  <!-- Scaled K open-book + golden sparkle mark from public/favicon.svg -->
+  <g transform="translate(3.6 -13.6) scale(0.6)">
+    <!-- Book spine & left page (stem of K) -->
+    <rect x="114" y="102" width="52" height="308" rx="18" fill="url(#spine)"/>
+    <path d="M138 112 C164 112 182 124 188 144 L188 368 C182 388 164 400 138 400 Z" fill="url(#leftPage)"/>
+    <path d="M158 130 V382" stroke="#0D9488" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+
+    <!-- Upper sweeping pages -->
+    <path d="M196 250 C244 166 312 114 396 106 L380 166 C318 176 266 208 220 256 Z" fill="url(#upperBack)"/>
+    <path d="M192 252 C236 184 294 134 374 118 L352 178 C294 190 246 218 206 258 Z" fill="url(#upperFront)"/>
+    <path d="M214 236 C256 184 304 150 360 136" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.45" fill="none"/>
+
+    <!-- Lower sweeping pages -->
+    <path d="M196 262 C244 346 312 398 396 406 L380 346 C318 336 266 304 220 256 Z" fill="url(#lowerBack)"/>
+    <path d="M192 260 C236 328 294 378 374 394 L352 334 C294 322 246 294 206 254 Z" fill="url(#lowerFront)"/>
+    <path d="M214 276 C256 328 304 362 360 376" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.35" fill="none"/>
+
+    <!-- Focus / AI sparkle at book hinge -->
+    <circle cx="194" cy="256" r="68" fill="url(#sparkGlow)"/>
+    <path d="M194 200 Q205 245 250 256 Q205 267 194 312 Q183 267 138 256 Q183 245 194 200 Z" fill="url(#spark)"/>
+    <circle cx="194" cy="256" r="10" fill="#FFFBEB"/>
+  </g>
+
+  <!-- Primary wordmark & uppercase descriptor -->
+  <text
+    x="292"
+    y="148"
+    font-family="Inter, 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="84"
+    font-weight="800"
+    letter-spacing="-2.5"
+  ><tspan fill="#FFFFFF">Klar</tspan><tspan fill="#22D3EE">Read</tspan></text>
+
+  <text
+    x="295"
+    y="188"
+    fill="#94A3B8"
+    font-family="Inter, 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="15.5"
+    font-weight="600"
+    letter-spacing="2.6"
+  >INCLUSIVE AI STUDY READER &amp; FOCUS COMPANION</text>
+</svg>

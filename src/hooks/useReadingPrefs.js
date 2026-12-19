@@ -14,6 +14,7 @@ export const DEFAULT_READING_PREFS = Object.freeze({
   bionicReading: false,
   readingRuler: false,
   showTimerClock: true,
+  timerSoundEnabled: true,
 });
 
 function clampNumber(value, min, max, fallback, precision = 2) {
@@ -57,6 +58,10 @@ export function sanitizeReadingPrefs(raw) {
       typeof raw.showTimerClock === 'boolean'
         ? raw.showTimerClock
         : DEFAULT_READING_PREFS.showTimerClock,
+    timerSoundEnabled:
+      typeof raw.timerSoundEnabled === 'boolean'
+        ? raw.timerSoundEnabled
+        : DEFAULT_READING_PREFS.timerSoundEnabled,
   };
 }
 

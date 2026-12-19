@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/klarread-logo.svg" alt="KlarRead — Inclusive AI Study Reader &amp; Focus Companion" width="680" /></p>
+
 # KlarRead
 
 **Inclusive AI Study Reader, Focus Companion, and Learning Self-Measurement Hub**
@@ -28,7 +30,7 @@ KlarRead ships with **Demo Mode** fallback built in and three pre-structured Eng
 
 | Req ID | Feature | Implementation |
 | :--- | :--- | :--- |
-| **FR-01** | One-click text paste, `.txt` upload, desktop drag-and-drop, and lazy-loaded `.pdf` extraction | `src/components/InputHub.jsx`, `src/utils/pdfExtractor.js` |
+| **FR-01** | One-click text paste, `.txt` upload, desktop drag-and-drop, lazy-loaded `.pdf` extraction, & 3-step Input Hub strip | `src/components/InputHub.jsx`, `src/utils/pdfExtractor.js` |
 | **FR-02** | Structured JSON Gemini transformation (Summary, ELI5, Glossary, Quiz, Flashcards) across 7 opt-in languages (`en`, `id`, `fr`, `es`, `ar`, `ru`, `zh`) with local language detection & Demo Mode English lock | `src/services/geminiService.js`, `api/gemini.js`, `src/utils/languageConfig.js` |
 | **FR-03** | Instant Accessibility Toolbar (Sans/Dyslexic fonts, size, line-height, spacing, 5 themes) & interactive pointer cursors | `src/components/AccessibilityBar.jsx`, `src/hooks/useReadingPrefs.js`, `src/index.css` |
 | **FR-04** | Reading Ruler / Spotlight overlay (`requestAnimationFrame` + `ArrowUp`/`ArrowDown`), active on desktop/tablet (`>= 768px`) and hidden on mobile while preserving `klarread_prefs` | `src/components/ReadingRuler.jsx`, `src/components/AccessibilityBar.jsx` |
@@ -39,7 +41,7 @@ KlarRead ships with **Demo Mode** fallback built in and three pre-structured Eng
 | **FR-09** | Adaptive Flip Flashcards with `Again` / `Hard` / `Easy` priority re-sorting and RTL content support | `src/components/FlashcardPanel.jsx`, `src/utils/spacedRepetition.js` |
 | **FR-10** | Feynman Voice Check (`SpeechRecognition` synced to `bcp47` + editable transcript + `AI Evaluation` / `Local Evaluation`) | `src/components/FeynmanPanel.jsx`, `src/utils/feynmanEvaluator.js` |
 | **FR-11** | Self-Measurement Analytics Dashboard & Weak-Topic Alert (`localStorage`) | `src/components/ProgressInsights.jsx`, `src/hooks/useStudyHistory.js` |
-| **FR-12** | Integrated Focus Pomodoro Timer (`25:00` / `05:00`), workspace-scoped `Dim Study Panel`, and persistent `Hide Clock` (`showTimerClock`) | `src/components/Header.jsx`, `src/hooks/usePomodoro.js` |
+| **FR-12** | Integrated Focus Pomodoro Timer (`25:00` / `05:00`), gentle Web Audio completion chime (`timerSoundEnabled` toggle), workspace-scoped `Dim Study Panel`, and persistent `Hide Clock` (`showTimerClock`) | `src/components/Header.jsx`, `src/hooks/usePomodoro.js`, `src/utils/pomodoroSound.js` |
 | **FR-13** | Graceful fallback to curated & local study packs without API dependency | `src/services/geminiService.js`, `src/data/sampleMaterials.js` |
 
 ---
@@ -65,6 +67,10 @@ KlarRead ships with **Demo Mode** fallback built in and three pre-structured Eng
 vercel.json                   # Vercel SPA rewrite configuration (excluding /api/)
 api/
 └── gemini.js                 # Zero-dependency Vercel Serverless Function for Gemini API calls
+docs/
+├── assets/
+│   └── klarread-logo.svg     # Vector main brand logo banner embedded in README
+└── SKPL-KlarRead.md          # Software Requirements Specification (SRS)
 src/
 ├── components/
 │   ├── AccessibilityBar.jsx    # Font, spacing, theme, Bionic, & desktop Ruler controls
@@ -72,17 +78,18 @@ src/
 │   ├── DualPaneWorkspace.jsx   # Split-pane reader + active recall studio (RTL aware)
 │   ├── FeynmanPanel.jsx        # Voice/text Feynman recall evaluator (FR-10)
 │   ├── FlashcardPanel.jsx      # Spaced-repetition flip cards & queue inspector
+│   ├── Footer.jsx              # Minimal editorial footer (links & local-storage notice)
 │   ├── GlossaryPopover.jsx     # Accessible inline definition popover
 │   ├── Header.jsx              # Calm editorial bar, Pomodoro, Hide Clock, & Dim Study Panel
-│   ├── InputHub.jsx            # Paste/drag-drop/upload, Output Language, & Sample Grid
+│   ├── InputHub.jsx            # Paste/drag-drop/upload, Output Language, Sample Grid, & 3-step strip
 │   ├── ProgressInsights.jsx    # Live KPIs, Weak-Topic Alert, & session ledger
 │   ├── QuizPanel.jsx           # Auto-graded MCQs with rationale & Score Card
 │   └── ReadingRuler.jsx        # GPU-accelerated spotlight overlay (>= 768px)
 ├── data/
 │   └── sampleMaterials.js      # Curated Computer Science, Biology, Law & Society packs
 ├── hooks/
-│   ├── usePomodoro.js          # Focus/Break timer & unified focus-second logging
-│   ├── useReadingPrefs.js      # Persistent preferences (klarread_prefs + showTimerClock)
+│   ├── usePomodoro.js          # Focus/Break timer, chime trigger, & unified focus-second logging
+│   ├── useReadingPrefs.js      # Persistent preferences (klarread_prefs, clock, & timer chime)
 │   └── useStudyHistory.js      # Persistent study telemetry (klarread_history)
 ├── services/
 │   └── geminiService.js        # Proxy/dev Gemini client, schema validation, & fallbacks
@@ -91,6 +98,7 @@ src/
     ├── feynmanEvaluator.js     # Deterministic local Feynman heuristic evaluator
     ├── languageConfig.js       # 7-language allowlist, bcp47/RTL config, & local detector
     ├── pdfExtractor.js         # Lazy-loaded client-side PDF extractor
+    ├── pomodoroSound.js        # Sensory-friendly Web Audio API 2-note completion chime
     ├── sentenceSplitter.js     # Multilingual sentence indexer for TTS sync
     └── spacedRepetition.js     # O(n log n) deck & weak-topic ranking utilities
 ```

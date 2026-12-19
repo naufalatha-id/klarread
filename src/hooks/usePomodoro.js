@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { playPomodoroChime, primePomodoroAudio } from '../utils/pomodoroSound';
 
 export const FOCUS_DURATION_SECONDS = 25 * 60;
 export const BREAK_DURATION_SECONDS = 5 * 60;
@@ -10,7 +11,12 @@ export function formatTimerSeconds(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocusSeconds }) {
+export function usePomodoro({
+  activeSessionId,
+  isStudyingInWorkspace,
+  timerSoundEnabled = true,
+  onAddFocusSeconds,
+}) {
   const [phase, setPhase] = useState('focus'); // 'focus' | 'break'
   const [secondsLeft, setSecondsLeft] = useState(FOCUS_DURATION_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
@@ -18,6 +24,20 @@ export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocus
   const [completionNotice, setCompletionNotice] = useState('');
 
   const unrecordedFocusSecRef = useRef(0);
+  const timerSoundEnabledRef = useRef(timerSoundEnabled);
+  const shouldChimeRef = useRef(false);
+
+  useEffect(() => {
+    timerSoundEnabledRef.current = timerSoundEnabled;
+  }, [timerSoundEnabled]);
+
+  useEffect(() => {
+    if (!completionNotice || !shouldChimeRef.current) return;
+    shouldChimeRef.current = false;
+    if (timerSoundEnabledRef.current) {
+      playPomodoroChime();
+    }
+  }, [completionNotice]);
 
   const flushFocusSeconds = useCallback(() => {
     if (unrecordedFocusSecRef.current > 0 && activeSessionId) {
@@ -44,6 +64,7 @@ export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocus
         setSecondsLeft((prev) => {
           if (prev <= 1) {
             setIsRunning(false);
+            shouldChimeRef.current = true;
             if (phase === 'focus') {
               unrecordedFocusSecRef.current += 1;
               flushFocusSeconds();
@@ -92,6 +113,10 @@ export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocus
   ]);
 
   const toggleRunning = useCallback(() => {
+    if (!isRunning && timerSoundEnabledRef.current) {
+      primePomodoroAudio();
+    }
+    shouldChimeRef.current = false;
     setCompletionNotice('');
     setSecondsLeft((prev) => {
       if (prev <= 0) {
@@ -100,10 +125,11 @@ export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocus
       return prev;
     });
     setIsRunning((prev) => !prev);
-  }, [phase]);
+  }, [isRunning, phase]);
 
   const resetTimer = useCallback(() => {
     flushFocusSeconds();
+    shouldChimeRef.current = false;
     setIsRunning(false);
     setCompletionNotice('');
     setSecondsLeft(
@@ -115,6 +141,7 @@ export function usePomodoro({ activeSessionId, isStudyingInWorkspace, onAddFocus
     (nextPhase) => {
       if (nextPhase === phase) return;
       flushFocusSeconds();
+      shouldChimeRef.current = false;
       setIsRunning(false);
       setCompletionNotice('');
       setPhase(nextPhase);

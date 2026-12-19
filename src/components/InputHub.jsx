@@ -18,6 +18,24 @@ import {
 
 const MIN_WORDS = 20;
 
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Paste or drop text/PDF',
+    description: 'Load lecture notes, .txt files, or text PDFs locally.',
+  },
+  {
+    step: '02',
+    title: 'Adapt reading & listen',
+    description: 'Tune fonts, Bionic prefixes, themes, ruler, and synced audio.',
+  },
+  {
+    step: '03',
+    title: 'Recall & track weak topics',
+    description: 'Check retention via quizzes, flashcards, Feynman, and analytics.',
+  },
+];
+
 function countWords(text) {
   const trimmed = text.trim();
   if (!trimmed) return 0;
@@ -567,6 +585,26 @@ export default function InputHub({
             );
           })}
         </div>
+
+        {/* Calm 3-Step Overview Strip */}
+        <ol
+          aria-label="How KlarRead works"
+          className="mt-6 bg-[#FFFFFF] border border-[#E2E4E8] rounded-sm grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E2E4E8]"
+        >
+          {HOW_IT_WORKS_STEPS.map((item) => (
+            <li key={item.step} className="px-4 py-3.5 sm:px-5 flex items-start gap-3">
+              <span className="text-[11px] font-medium text-[#5A5F66] tabular-nums pt-0.5 shrink-0">
+                {item.step}
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#111214]">{item.title}</p>
+                <p className="mt-0.5 text-xs text-[#5A5F66] leading-snug">
+                  {item.description}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
