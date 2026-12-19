@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KlarRead">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#09101E"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="0.4" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="leftPage" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="55%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <linearGradient id="upperBack" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="upperFront" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="lowerBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="lowerFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="60%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <radialGradient id="sparkGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="204" cy="256" r="155" fill="url(#aura)"/>
+
+  <!-- Book spine & left page (stem of K) -->
+  <rect x="114" y="102" width="52" height="308" rx="18" fill="url(#spine)"/>
+  <path d="M138 112 C164 112 182 124 188 144 L188 368 C182 388 164 400 138 400 Z" fill="url(#leftPage)"/>
+  <path d="M158 130 V382" stroke="#0D9488" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- Upper sweeping pages -->
+  <path d="M196 250 C244 166 312 114 396 106 L380 166 C318 176 266 208 220 256 Z" fill="url(#upperBack)"/>
+  <path d="M192 252 C236 184 294 134 374 118 L352 178 C294 190 246 218 206 258 Z" fill="url(#upperFront)"/>
+  <path d="M214 236 C256 184 304 150 360 136" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.45" fill="none"/>
+
+  <!-- Lower sweeping pages -->
+  <path d="M196 262 C244 346 312 398 396 406 L380 346 C318 336 266 304 220 256 Z" fill="url(#lowerBack)"/>
+  <path d="M192 260 C236 328 294 378 374 394 L352 334 C294 322 246 294 206 254 Z" fill="url(#lowerFront)"/>
+  <path d="M214 276 C256 328 304 362 360 376" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.35" fill="none"/>
+
+  <!-- Focus / AI sparkle at book hinge -->
+  <circle cx="194" cy="256" r="68" fill="url(#sparkGlow)"/>
+  <path d="M194 200 Q205 245 250 256 Q205 267 194 312 Q183 267 138 256 Q183 245 194 200 Z" fill="url(#spark)"/>
+  <circle cx="194" cy="256" r="10" fill="#FFFBEB"/>
+</svg>
