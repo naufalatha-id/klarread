@@ -4,7 +4,7 @@
 
 > **Code for Humanity (Devpost)** — Education + Web + Machine Learning/AI
 
-- **Live Demo:** https://klarread.netlify.app
+- **Live Demo:** https://klarread.me
 - **Demo Video:** `[Demo Video URL (<= 3 min)]`
 - **Software Requirements Specification (SRS):** [docs/SKPL-KlarRead.md](docs/SKPL-KlarRead.md)
 
@@ -29,7 +29,7 @@ KlarRead ships with **Demo Mode** fallback built in and three pre-structured Eng
 | Req ID | Feature | Implementation |
 | :--- | :--- | :--- |
 | **FR-01** | One-click text paste, `.txt` upload, desktop drag-and-drop, and lazy-loaded `.pdf` extraction | `src/components/InputHub.jsx`, `src/utils/pdfExtractor.js` |
-| **FR-02** | Structured JSON Gemini transformation (Summary, ELI5, Glossary, Quiz, Flashcards) across 7 opt-in languages (`en`, `id`, `fr`, `es`, `ar`, `ru`, `zh`) with local language detection & Demo Mode English lock | `src/services/geminiService.js`, `netlify/functions/gemini.mjs`, `src/utils/languageConfig.js` |
+| **FR-02** | Structured JSON Gemini transformation (Summary, ELI5, Glossary, Quiz, Flashcards) across 7 opt-in languages (`en`, `id`, `fr`, `es`, `ar`, `ru`, `zh`) with local language detection & Demo Mode English lock | `src/services/geminiService.js`, `api/gemini.js`, `src/utils/languageConfig.js` |
 | **FR-03** | Instant Accessibility Toolbar (Sans/Dyslexic fonts, size, line-height, spacing, 5 themes) & interactive pointer cursors | `src/components/AccessibilityBar.jsx`, `src/hooks/useReadingPrefs.js`, `src/index.css` |
 | **FR-04** | Reading Ruler / Spotlight overlay (`requestAnimationFrame` + `ArrowUp`/`ArrowDown`), active on desktop/tablet (`>= 768px`) and hidden on mobile while preserving `klarread_prefs` | `src/components/ReadingRuler.jsx`, `src/components/AccessibilityBar.jsx` |
 | **FR-05** | Toggleable script-aware Bionic Reading fixation prefixes (automatically skipped for `ar` / `zh`) | `src/utils/bionicText.js`, `src/components/DualPaneWorkspace.jsx` |
@@ -59,12 +59,12 @@ KlarRead ships with **Demo Mode** fallback built in and three pre-structured Eng
 
 - **Frontend:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React
 - **Document & Speech APIs:** `pdfjs-dist` (client-side PDF parsing), Web Speech API (`speechSynthesis` & `SpeechRecognition`), browser `localStorage` (`klarread_prefs`, `klarread_history`)
-- **AI Integration:** Zero-dependency Netlify Function proxy (`netlify/functions/gemini.mjs`) calling Google Gemini (`gemini-3.5-flash-lite` default) via `x-goog-api-key` with `AbortController` timeouts, strict `responseSchema` JSON validation, and deterministic local fallbacks (plus optional direct local dev mode)
+- **AI Integration:** Zero-dependency Vercel Serverless Function (`api/gemini.js`) calling Google Gemini (`gemini-3.5-flash-lite` default) via `x-goog-api-key` with `AbortController` timeouts, strict `responseSchema` JSON validation, and deterministic local fallbacks (plus optional direct local dev mode)
 
 ```text
-netlify/
-└── functions/
-    └── gemini.mjs            # Zero-dependency serverless proxy for Gemini API calls
+vercel.json                   # Vercel SPA rewrite configuration (excluding /api/)
+api/
+└── gemini.js                 # Zero-dependency Vercel Serverless Function for Gemini API calls
 src/
 ├── components/
 │   ├── AccessibilityBar.jsx    # Font, spacing, theme, Bionic, & desktop Ruler controls
@@ -110,17 +110,17 @@ npm run dev
 ```
 Open `http://localhost:5173/` in your browser.
 
-### Production Build & Netlify Deployment
+### Production Build & Vercel Deployment
 ```bash
 npm run build
 ```
-`netlify.toml` is preconfigured to build with `npm run build`, publish `dist/`, deploy `netlify/functions/gemini.mjs` (`directory = "netlify/functions"`), and route SPA paths cleanly to `/index.html`.
+`vercel.json` configures SPA routing (`source: "/((?!api/).*)"` -> `/index.html`) while leaving `/api/gemini` routed to the zero-dependency Vercel Serverless Function at `api/gemini.js`. Custom domain traffic to `https://www.klarread.me` is redirected (`308 Permanent Redirect`) to `https://klarread.me`.
 
 ### Security Note on `GEMINI_API_KEY` & Public Hosting
-KlarRead protects API credentials in production via a zero-dependency serverless proxy at `netlify/functions/gemini.mjs`:
-- **Production (Netlify):** Set `GEMINI_API_KEY` (without the `VITE_` prefix) and optional `GEMINI_MODEL` in **Netlify Site Settings → Environment Variables**. Production builds (`import.meta.env.PROD`) route all Gemini requests through `/.netlify/functions/gemini` so your API key is never compiled into the public `dist/` bundle.
+KlarRead protects API credentials in production via a zero-dependency Vercel Serverless Function at `api/gemini.js`:
+- **Production (Vercel):** Set `GEMINI_API_KEY` (without the `VITE_` prefix) and optional `GEMINI_MODEL` in **Vercel Project Settings -> Environment Variables**. Production builds (`import.meta.env.PROD`) route all Gemini requests through `/api/gemini` so your API key is never compiled into the public `dist/` bundle.
 - **Public Demo Mode:** If `GEMINI_API_KEY` is unset, KlarRead runs in **Demo Mode** with `Output Language` locked to `English`, curated samples, and deterministic local evaluation (`evaluateFeynmanLocally`).
-- **Local Development (`npm run dev`):** You may optionally set `VITE_GEMINI_API_KEY` in `.env.local` (ignored by `.gitignore` and stripped from `vite build` via `import.meta.env.DEV`) for quick local testing without Netlify CLI, or use `netlify dev` to test the proxy locally. Never commit `.env` or `.env.local` files to version control.
+- **Local Development (`npm run dev`):** You may optionally set `VITE_GEMINI_API_KEY` in `.env.local` (ignored by `.gitignore` and stripped from `vite build` via `import.meta.env.DEV`) for quick local testing without Vercel CLI, or use `vercel dev` to test `/api/gemini` locally. Never commit `.env` or `.env.local` files to version control.
 
 ---
 
@@ -143,14 +143,14 @@ KlarRead builds upon the following open-source libraries, web fonts, browser API
 - **Core Stack & Utilities:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React, and `pdfjs-dist` (PDF.js).
 - **Typography:** `Inter`, `Plus Jakarta Sans`, and `Atkinson Hyperlegible` (via Google Fonts), plus `OpenDyslexic` (loaded via CDN with `Atkinson Hyperlegible` and system sans-serif fallbacks).
 - **Browser APIs:** Web Speech API (`window.speechSynthesis`), Speech Recognition API (`SpeechRecognition` / `webkitSpeechRecognition`), and `localStorage` for client-side persistence.
-- **Optional AI Service:** Google Gemini API (`gemini-3.5-flash-lite` default via `netlify/functions/gemini.mjs`, configurable via `GEMINI_MODEL`).
+- **Optional AI Service:** Google Gemini API (`gemini-3.5-flash-lite` default via `api/gemini.js`, configurable via `GEMINI_MODEL`).
 
 *(Individual package license files can be reviewed in `node_modules` after running `npm install`.)*
 
 ### Ethics, Transparency & Responsible Use
 
 - **Non-Medical Scope:** KlarRead is an educational study aid and accessibility workspace, not a medical or diagnostic tool for dyslexia, ADHD, or other learning conditions.
-- **AI Transparency:** In production on Netlify, live generation and Feynman grading use the Google Gemini API server-side via `netlify/functions/gemini.mjs` only when `GEMINI_API_KEY` is configured (`VITE_GEMINI_API_KEY` is optional solely for local `npm run dev` and stripped from production bundles). The header stays calm when connected and surfaces a `Demo Mode` pill only when unconfigured or on fallback; the workspace sub-header labels `Gemini` vs `Demo Pack`, and the Feynman feedback card labels `AI Evaluation` vs `Local Evaluation`. Verify AI outputs against primary course materials. AI-assisted coding tooling (Antigravity IDE) also supported development alongside `docs/SKPL-KlarRead.md`, manual testing, and build verification.
+- **AI Transparency:** In production on Vercel, live generation and Feynman grading use the Google Gemini API server-side via `api/gemini.js` only when `GEMINI_API_KEY` is configured (`VITE_GEMINI_API_KEY` is optional solely for local `npm run dev` and stripped from production bundles). The header stays calm when connected and surfaces a `Demo Mode` pill only when unconfigured or on fallback; the workspace sub-header labels `Gemini` vs `Demo Pack`, and the Feynman feedback card labels `AI Evaluation` vs `Local Evaluation`. Verify AI outputs against primary course materials. AI-assisted coding tooling (Antigravity IDE) also supported development alongside `docs/SKPL-KlarRead.md`, manual testing, and build verification.
 - **Privacy:** No login, backend database, or analytics tracking is used. Preferences (`klarread_prefs`), study history (`klarread_history`), and `.txt`/`.pdf` parsing stay in the browser; text is sent to the Gemini proxy only when live AI is invoked. *(Web fonts load from external CDNs with local fallbacks.)*
 - **Security & IP:** `.gitignore` and `.env.example` keep local secrets out of Git. Bundled source code, docs, and sample passages (`Computer Science`, `Biology`, `Law & Society`) are original to this project; users are responsible for having rights to any external documents they upload.
 

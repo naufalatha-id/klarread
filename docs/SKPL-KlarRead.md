@@ -5,13 +5,13 @@
 | Document Attribute | Official Specification |
 | :--- | :--- |
 | **Document ID** | `SRS-KLR-2026-001` |
-| **Document Version** | `2.1 (Post-Deployment Refinement)` |
+| **Document Version** | `2.2 (Vercel Migration & Custom Domain)` |
 | **Reference Standards** | ISO/IEC/IEEE 29148:2011 & IEEE Std 830-1998 |
 | **Target Competition** | Code for Humanity — Devpost (Global Online Hackathon) |
 | **Hackathon Track** | Education + Web + Machine Learning/AI |
 | **Academic Alignment** | Software Requirements Analysis & Design (AKPPL) & Algorithm Implementation |
 | **Role & Deadline** | Solo Developer \| Submission Deadline: **January 15, 2027, 19:00 WIB** |
-| **Live Deployment** | `https://klarread.netlify.app` |
+| **Live Deployment** | `https://klarread.me` |
 | **Included Models** | Formal Requirements (FR/NFR), Use Case Diagram, Activity Diagram, RTM, & IEEE Checklist |
 
 ---
@@ -30,7 +30,7 @@ This Software Requirements Specification (SRS) defines the functional requiremen
   * **Opt-In Multilingual Support (7 Languages):** English (`en`, default), Bahasa Indonesia (`id`), Français (`fr`), Español (`es`), العربية (`ar` with RTL study content), Русский (`ru`), and 中文 (`zh`), paired with zero-cost local language detection (`detectLanguageLocally`) and automatic English lock when running in Demo Mode.
   * **Audio & Speech Integration:** Synchronized *Text-to-Speech* powered by the native `Web Speech API` (`bcp47`-synced) and oral comprehension verification (*Speech-to-Text*).
   * **Self-Measurement & Analytics Hub:** Tracks focus time, topic mastery, flashcards reviewed, Feynman checks, and weak-topic alerts stored locally in `localStorage`.
-  * **Serverless AI Proxy & Fallback:** Production AI requests route through a zero-dependency Netlify Function (`netlify/functions/gemini.mjs`) calling the **Gemini API** (`gemini-3.5-flash-lite` default), paired with deterministic local *Demo Mode* and *Local Evaluation* fallbacks.
+  * **Serverless AI Proxy & Fallback:** Production AI requests route through a zero-dependency Vercel Serverless Function (`api/gemini.js`) calling the **Gemini API** (`gemini-3.5-flash-lite` default), paired with deterministic local *Demo Mode* and *Local Evaluation* fallbacks.
 * **Out-of-Scope (Deferred to v2.0):**
   * Centralized user authentication (cloud login/register) and external backend databases.
   * Real-time multi-user classroom collaboration.
@@ -55,12 +55,12 @@ This Software Requirements Specification (SRS) defines the functional requiremen
 ## 2. Overall System Description and Constraints
 
 ### 2.1 System Boundary
-All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/`.pdf` client-side text extraction (`pdfjs-dist`), local language detection (`detectLanguageLocally`), local Feynman heuristic evaluation (`evaluateFeynmanLocally`), learning progress persistence (`localStorage`), and *Text-to-Speech* / *Speech-to-Text* execute entirely on the client side (*browser*). In production, live AI simplification and Feynman grading route through the zero-dependency Netlify Function proxy (`netlify/functions/gemini.mjs`) to the external **Gemini API**, keeping `GEMINI_API_KEY` strictly server-side and out of the public `dist/` bundle.
+All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/`.pdf` client-side text extraction (`pdfjs-dist`), local language detection (`detectLanguageLocally`), local Feynman heuristic evaluation (`evaluateFeynmanLocally`), learning progress persistence (`localStorage`), and *Text-to-Speech* / *Speech-to-Text* execute entirely on the client side (*browser*). In production, live AI simplification and Feynman grading route through the zero-dependency Vercel Serverless Function (`api/gemini.js`) to the external **Gemini API**, keeping `GEMINI_API_KEY` strictly server-side and out of the public `dist/` bundle.
 
 ### 2.2 Operational Assumptions and Technical Dependencies
 * **A-01 (Device & Browser):** Users access KlarRead via modern browsers (Chrome, Edge, Safari, Firefox) on desktop, tablet, or mobile devices supporting the `Web Speech API` (`SpeechRecognition` availability varies by browser, with an editable text fallback always available).
 * **A-02 (Connectivity):** Standard internet connectivity is required for live AI transformation; all accessibility reading tools, Demo Mode samples, and local history remain functional *offline* once loaded.
-* **D-01 (Gemini API via Serverless Proxy):** Live content simplification and Feynman evaluation depend on `GEMINI_API_KEY` configured on Netlify (default model `gemini-3.5-flash-lite`; `VITE_GEMINI_API_KEY` is optional solely for local `npm run dev` and stripped from production builds).
+* **D-01 (Gemini API via Serverless Proxy):** Live content simplification and Feynman evaluation depend on `GEMINI_API_KEY` configured on Vercel (default model `gemini-3.5-flash-lite`; `VITE_GEMINI_API_KEY` is optional solely for local `npm run dev` and stripped from production builds).
 * **D-02 (Web Speech API):** Available TTS voices depend on the user's operating system voice packs; when a target `bcp47` voice is absent, KlarRead displays a calm inline notice and falls back to the browser default voice.
 
 ---
@@ -71,7 +71,7 @@ All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/
 | FR ID | Functional Requirement Statement | Priority (MoSCoW) | Innovation / Value Proposition |
 | :--- | :--- | :--- | :--- |
 | **FR-01** | The system shall allow users to paste lecture text, upload `.txt` / `.pdf` files (client-side lazy-loaded `pdfjs-dist`, capped at `5 MB` and `25` pages), or drop `.txt` / `.pdf` files on desktop via HTML5 drag-and-drop. | Must Have | Enables a 5-second zero-login demo and fast desktop ingestion. |
-| **FR-02** | The system shall process input via a single structured JSON Gemini API call (routed through `netlify/functions/gemini.mjs` in production) to generate `title`, `category`, `summaryPoints`, `eli5Text`, `glossary`, `quiz`, and `flashcards` in English (default) or any of 7 opt-in languages (`en`, `id`, `fr`, `es`, `ar`, `ru`, `zh`), using zero-cost local language detection (`detectLanguageLocally`) with a confirmation strip when live AI is available, locking `Output Language` to `English` (`"English only in Demo Mode"`) when unconfigured, and labeling workspace output `Gemini` vs `Demo Pack`. | Must Have | Eliminates manual prompt engineering while safely supporting multilingual learners. |
+| **FR-02** | The system shall process input via a single structured JSON Gemini API call (routed through `api/gemini.js` in production) to generate `title`, `category`, `summaryPoints`, `eli5Text`, `glossary`, `quiz`, and `flashcards` in English (default) or any of 7 opt-in languages (`en`, `id`, `fr`, `es`, `ar`, `ru`, `zh`), using zero-cost local language detection (`detectLanguageLocally`) with a confirmation strip when live AI is available, locking `Output Language` to `English` (`"English only in Demo Mode"`) when unconfigured, and labeling workspace output `Gemini` vs `Demo Pack`. | Must Have | Eliminates manual prompt engineering while safely supporting multilingual learners. |
 | **FR-03** | The system shall provide an **Instant Accessibility Panel** featuring font switching (*Editorial Sans* / *OpenDyslexic*-style), font size (`14–24px`), `line-height` (`1.4–2.2`), `letter-spacing` (`0–0.12em`), 5 calm themes (*Studio White, Warm Cream, Soft Mint, Dark Slate, High Contrast*), and accessible pointer/disabled cursors. | Must Have | Directly resolves visual stress and dyslexia barriers. |
 | **FR-04** | The system shall provide a **Reading Ruler / Spotlight Overlay** active on desktop and tablet viewports (`>= 768px` via `matchMedia`) that tracks cursor Y-coordinates or `ArrowUp`/`ArrowDown` keys and softly dims surrounding lines; both the `Ruler` toggle and overlay remain hidden on mobile viewports (`< 768px`) without mutating `klarread_prefs.readingRuler`. | Must Have | Signature focus aid for ADHD on wide screens without cluttering mobile viewports. |
 | **FR-05** | The system should provide a **Script-Aware Bionic Reading Mode** (bolding the leading ~45% of each word client-side via React elements) toggleable with one click, gracefully skipping Arabic (`ar`) and Chinese (`zh`) scripts with an explanatory tooltip. | Should Have | Zero-API-cost typographic innovation respectful of non-Latin scripts. |
@@ -103,7 +103,7 @@ All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/
 | **NFR-A-01** | Accessibility | Text-to-background contrast ratios across all 5 reading themes shall meet web accessibility standards. | Minimum contrast **4.5:1 (WCAG 2.1 AA)**; full keyboard navigation (`Tab/Enter/Space/Escape/ArrowUp/ArrowDown`). |
 | **NFR-U-01** | Usability | A first-time user shall be able to load material, enable dyslexia mode, and generate a quiz in under 30 seconds. | Zero-instruction first-attempt walkthrough test. |
 | **NFR-R-01** | Reliability | The application shall never crash or render a blank screen if offline or if Gemini API quota is exceeded. | Automatic graceful fallback to local Demo Mode study packs and local Feynman heuristics. |
-| **NFR-S-01** | Privacy & Security | User study materials shall remain client-side in `localStorage` and never be persisted on developer-owned servers; production API keys shall remain strictly server-side inside `netlify/functions/gemini.mjs`. | Network Tab & `dist/` bundle audit; zero personal data collection and zero secret leakage in `dist/`. |
+| **NFR-S-01** | Privacy & Security | User study materials shall remain client-side in `localStorage` and never be persisted on developer-owned servers; production API keys shall remain strictly server-side inside `api/gemini.js`. | Network Tab & `dist/` bundle audit; zero personal data collection and zero secret leakage in `dist/`. |
 | **NFR-PT-01** | Portability | The interface shall adapt cleanly across desktop (`1280px+`), tablet (`768px`), and mobile viewports (`375px+`), including two-row mobile header wrapping and RTL study content rendering. | Verified across `375px`, `600px`, `768px`, and `1280px+`. |
 
 ---
@@ -112,7 +112,7 @@ All accessibility UI manipulations, reading ruler tracking (`>= 768px`), `.txt`/
 
 ### 5.1 Actor Identification
 * **Primary Actor — Inclusive Learner / Student:** Inputs study materials, customizes reading accessibility, listens to synchronized audio, completes quizzes/flashcards/Feynman checks, and tracks progress.
-* **Supporting Actor — Gemini AI API (via Netlify Proxy):** External service accessed server-side through `netlify/functions/gemini.mjs` (or locally in dev) processing text into ELI5 summaries, glossaries, quizzes, flashcards, and Feynman evaluations.
+* **Supporting Actor — Gemini AI API (via Vercel Proxy):** External service accessed server-side through `api/gemini.js` (or locally in dev) processing text into ELI5 summaries, glossaries, quizzes, flashcards, and Feynman evaluations.
 * **Supporting Actor — Web Speech API:** Native browser engine powering *Text-to-Speech* and *Speech-to-Text*.
 
 ### 5.2 Use Case Diagram Blueprint (Mermaid / UML)
@@ -154,12 +154,12 @@ flowchart LR
 
 ### 5.3 Critical Use Case Narrative Specification
 #### UC-02: 1-Click Material Transformation (ELI5, Glossary & Quiz)
-* **Primary Actor:** Inclusive Learner / Student | **Supporting Actor:** Gemini AI API (via `netlify/functions/gemini.mjs`)
+* **Primary Actor:** Inclusive Learner / Student | **Supporting Actor:** Gemini AI API (via `api/gemini.js`)
 * **Preconditions:** KlarRead is open; user has pasted text (≥ 20 words), dropped/uploaded `.txt`/`.pdf`, or selected a *Sample Material*. `Output Language` is selectable among 7 languages when live AI is configured, or locked to `English` in Demo Mode.
 * **Basic Flow:**
   1. User optionally confirms a detected language prompt (when live AI is available) and clicks **"Simplify & Generate Study Pack"**.
   2. System validates input length and displays a calm loading state.
-  3. System invokes `POST /.netlify/functions/gemini` (`action: 'studyPack'`, validated `language`) requesting structured JSON (`title`, `category`, `summaryPoints`, `eli5Text`, `glossary`, `quiz`, `flashcards`).
+  3. System invokes `POST /api/gemini` (`action: 'studyPack'`, validated `language`) requesting structured JSON (`title`, `category`, `summaryPoints`, `eli5Text`, `glossary`, `quiz`, `flashcards`).
   4. System validates the JSON schema and transitions into the split-pane workspace: adaptive reader on the left (`dir` set per language), active quiz/flashcards/Feynman on the right.
   5. System logs the session metadata to `localStorage` (`klarread_history`).
 * **Exception Flow:**
@@ -221,7 +221,7 @@ flowchart TD
 | **FR-08, FR-09, FR-10** | Auto-quiz, adaptive flashcards, & Feynman Voice Check | `UC-07`, `UC-08` | `TC-FR-08`: Verify accurate scoring, SM-2 queue re-sorting, and `SpeechRecognition` / `Local Evaluation` fallback. |
 | **FR-11, FR-12** | Self-Measurement dashboard, *Weak-Topic Alert*, Pomodoro `Dim Study Panel`, & `Hide Clock` | `UC-09` | `TC-FR-11`: Verify `klarread_history` & `showTimerClock` persistence across reloads and workspace-only `Dim Study Panel`. |
 | **FR-13** | Graceful fallback, calm header, & sample materials | `UC-02` | `TC-FR-13`: Disconnect API key; verify `Demo Mode` pill, English language lock, and zero-crash fallback. |
-| **NFR-A-01, NFR-S-01** | WCAG 2.1 AA contrast (`≥ 4.5:1`) & server-side proxy key safety | Global UI & Proxy | `TC-NFR-S1`: Audit `dist/` for zero leaked keys and verify `netlify/functions/gemini.mjs` status/error handling. |
+| **NFR-A-01, NFR-S-01** | WCAG 2.1 AA contrast (`≥ 4.5:1`) & server-side proxy key safety | Global UI & Proxy | `TC-NFR-S1`: Audit `dist/` for zero leaked keys and verify `api/gemini.js` status/error handling. |
 
 ---
 
@@ -231,7 +231,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | 1 | **Complete** | Covers primary, alternative, multilingual, and exception (*fallback*) flows plus constraints. | **PASS** |
 | 2 | **Correct** | Directly addresses *underserved learners* and **Code for Humanity** criteria. | **PASS** |
-| 3 | **Feasible** | Verified in production on Netlify (`https://klarread.netlify.app`) with React/Vite + serverless proxy. | **PASS** |
+| 3 | **Feasible** | Verified in production on Vercel (`https://klarread.me`) with React/Vite + serverless proxy. | **PASS** |
 | 4 | **Necessary** | Every requirement supports accessibility, active recall, privacy, or self-measurement. | **PASS** |
 | 5 | **Prioritized** | All requirements explicitly classified via **MoSCoW** (*Must / Should / Could*). | **PASS** |
 | 6 | **Unambiguous** | Replaces vague terms with measurable metrics (`< 3.0 s`, `>= 768px`, `4.5:1`, `O(n)`). | **PASS** |
