@@ -3,7 +3,7 @@ import { evaluateFeynmanLocally } from '../utils/feynmanEvaluator.js';
 import { getLanguageConfig, normalizeLanguageCode } from '../utils/languageConfig.js';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const PROXY_ENDPOINT = '/.netlify/functions/gemini';
+const PROXY_ENDPOINT = '/api/gemini';
 const PROBE_TIMEOUT_MS = 3000;
 const REQUEST_TIMEOUT_MS = 20000;
 export const MAX_INPUT_CHARS = 12000;
@@ -156,14 +156,14 @@ function countWords(text) {
 
 /**
  * Synchronous baseline check (only true in local dev when VITE_GEMINI_API_KEY is set).
- * Production builds rely on probeLiveAIStatus() against /.netlify/functions/gemini.
+ * Production builds rely on probeLiveAIStatus() against /api/gemini.
  */
 export function isLiveAIConfigured() {
   return getDevApiKey().length > 0;
 }
 
 /**
- * Probes /.netlify/functions/gemini once per session to check server-side proxy status,
+ * Probes /api/gemini once per session to check server-side proxy status,
  * falling back to VITE_GEMINI_API_KEY only in local dev when no proxy server is running.
  *
  * @returns {Promise<{ configured: boolean, source: 'proxy' | 'direct_dev', model: string }>}
@@ -561,8 +561,8 @@ function formatFallbackNotice(reason, isFeynman = false) {
 }
 
 /**
- * Generates an English study pack via the Netlify Function proxy (production) or
- * local dev Gemini endpoint, seamlessly falling back to Demo Mode without throwing.
+ * Generates a study pack via the Vercel serverless proxy (/api/gemini in production)
+ * or local dev endpoint, seamlessly falling back to Demo Mode without throwing.
  *
  * @param {{ rawText: string, sampleId?: string | null, title?: string, category?: string }} params
  * @returns {Promise<{ pack: object, mode: 'live' | 'demo', fallbackReason: string | null, notice: string | null }>}
@@ -646,8 +646,8 @@ export async function generateStudyPack({
 }
 
 /**
- * Evaluates a learner's Feynman explanation via the Netlify Function proxy (production)
- * or local dev endpoint, with deterministic local fallback.
+ * Evaluates a learner's Feynman explanation via the Vercel serverless proxy
+ * (/api/gemini in production) or local dev endpoint, with deterministic local fallback.
  *
  * @param {{ title?: string, summaryPoints?: string[], glossary?: Array<object>, learnerExplanation: string, language?: string }} params
  * @returns {Promise<{ result: object, mode: 'live' | 'demo', fallbackReason: string | null, notice: string | null }>}
