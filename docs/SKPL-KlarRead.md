@@ -5,7 +5,7 @@
 | Document Attribute | Official Specification |
 | :--- | :--- |
 | **Document ID** | `SRS-KLR-2026-001` |
-| **Document Version** | `2.3 (Brand Logo, Pomodoro Chime & Footer Polish)` |
+| **Document Version** | `2.4 (Clean SPA URL Routing)` |
 | **Reference Standards** | ISO/IEC/IEEE 29148:2011 & IEEE Std 830-1998 |
 | **Target Competition** | Code for Humanity — Devpost (Global Online Hackathon) |
 | **Hackathon Track** | Education + Web + Machine Learning/AI |
@@ -25,7 +25,7 @@ This Software Requirements Specification (SRS) defines the functional requiremen
 **KlarRead** is an inclusive web application that transforms dense learning materials (PDFs, articles, or lecture notes) into a **Specialized Inclusive Learning Workspace**. It is tailored for learners facing reading or focus barriers (dyslexia, ADHD, low-vision, slow learners, and auditory learners) while directly addressing **self-measurement** and **reducing learning waste** (eliminating study hours lost to inaccessible, overly complex texts).
 
 * **In-Scope (Release v1.0 — Post-Deployment Refinement):**
-  * **Client-Side Web App (React + Vite + Tailwind CSS):** Runs in the browser with zero installation or mandatory login, paired with a calm 3-step overview strip in the Input Hub and a minimal editorial footer (`Footer.jsx`).
+  * **Client-Side Web App (React + Vite + Tailwind CSS):** Runs in the browser with zero installation or mandatory login, using native Browser History API clean SPA routes (`/`, `/workspace`, `/progress`, `popstate`, dynamic `document.title`, graceful `/workspace` refresh fallback to `/` via `vercel.json` rewrites), paired with a calm 3-step overview strip in the Input Hub and a minimal editorial footer (`Footer.jsx`).
   * **Dual-Pane Smart Workspace:** Left pane for adaptive reading (plain language, *Reading Ruler* on `>= 768px` viewports, script-aware *Bionic Reading*, *Dyslexia Mode*, inline glossary) and right pane for active recall (*Auto-Quiz*, *Adaptive Flashcards*, *Feynman Voice Check*).
   * **Opt-In Multilingual Support (7 Languages):** English (`en`, default), Bahasa Indonesia (`id`), Français (`fr`), Español (`es`), العربية (`ar` with RTL study content), Русский (`ru`), and 中文 (`zh`), paired with zero-cost local language detection (`detectLanguageLocally`) and automatic English lock when running in Demo Mode.
   * **Audio & Speech Integration:** Synchronized *Text-to-Speech* powered by the native `Web Speech API` (`bcp47`-synced) and oral comprehension verification (*Speech-to-Text*).

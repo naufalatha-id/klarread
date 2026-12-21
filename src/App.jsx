@@ -14,8 +14,40 @@ import {
   probeLiveAIStatus,
 } from './services/geminiService';
 
+const BASE_TITLE = typeof document !== 'undefined' ? document.title : '';
+
+const ROUTE_PATH = { home: '/', workspace: '/workspace', progress: '/progress' };
+const ROUTE_TITLE = {
+  home: BASE_TITLE,
+  workspace: 'KlarRead — Workspace',
+  progress: 'KlarRead — Progress & Insights',
+};
+
+function parseRoute(pathname, hasPack) {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (
+    clean === '/progress' ||
+    clean === '/progress-insights' ||
+    clean === '/insights'
+  ) {
+    return ['progress', pathname !== '/progress'];
+  }
+  if (clean === '/workspace') {
+    return hasPack ? ['workspace', pathname !== '/workspace'] : ['home', true];
+  }
+  return ['home', pathname !== '/'];
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('workspace');
+  const [initialRoute] = useState(() => {
+    const [route, replace] = parseRoute(window.location.pathname, false);
+    if (replace) window.history.replaceState(null, '', ROUTE_PATH[route]);
+    return route;
+  });
+
+  const [activeTab, setActiveTab] = useState(
+    initialRoute === 'progress' ? 'insights' : 'workspace'
+  );
   const [workspaceStage, setWorkspaceStage] = useState('input'); // 'input' | 'study'
   const [inputText, setInputText] = useState('');
   const [selectedSampleId, setSelectedSampleId] = useState(null);
@@ -60,6 +92,45 @@ export default function App() {
     activeTab === 'workspace' &&
     workspaceStage === 'study' &&
     Boolean(activeStudyPack);
+
+  const hasStudyPack = Boolean(activeStudyPack);
+  const currentRoute =
+    activeTab === 'insights'
+      ? 'progress'
+      : workspaceStage === 'study' && hasStudyPack
+      ? 'workspace'
+      : 'home';
+
+  useEffect(() => {
+    document.title = ROUTE_TITLE[currentRoute];
+  }, [currentRoute]);
+
+  const applyRoute = useCallback((route, historyMethod) => {
+    setActiveTab(route === 'progress' ? 'insights' : 'workspace');
+    if (route !== 'progress') {
+      setWorkspaceStage(route === 'workspace' ? 'study' : 'input');
+    }
+    const nextPath = ROUTE_PATH[route];
+    if (historyMethod && window.location.pathname !== nextPath) {
+      window.history[historyMethod](null, '', nextPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    function handlePopState() {
+      const [route, replace] = parseRoute(window.location.pathname, hasStudyPack);
+      if (replace) window.history.replaceState(null, '', ROUTE_PATH[route]);
+      applyRoute(route);
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [hasStudyPack, applyRoute]);
+
+  const navigate = useCallback(
+    (route) => applyRoute(route, 'pushState'),
+    [applyRoute]
+  );
 
   const pomodoro = usePomodoro({
     activeSessionId,
@@ -128,21 +199,30 @@ export default function App() {
         setOutputLanguage('en');
       }
       setDismissedNotice(false);
-      setWorkspaceStage('study');
-      setActiveTab('workspace');
+      navigate('workspace');
     } finally {
       setIsGenerating(false);
     }
   }
 
   function handleBackToInput() {
-    setWorkspaceStage('input');
+    navigate('home');
   }
 
   function handleLogoClick() {
-    setActiveTab('workspace');
-    setWorkspaceStage('input');
+    navigate('home');
   }
+
+  const handleTabChange = useCallback(
+    (tabId) => {
+      if (tabId === 'insights') {
+        navigate('progress');
+      } else {
+        navigate(hasStudyPack ? 'workspace' : 'home');
+      }
+    },
+    [hasStudyPack, navigate]
+  );
 
   const handleQuizComplete = useCallback(
     (correct, total) => {
@@ -185,7 +265,7 @@ export default function App() {
 
       <Header
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         onLogoClick={handleLogoClick}
         pomodoro={pomodoro}
         showTimerClock={prefs.showTimerClock}
@@ -207,7 +287,9 @@ export default function App() {
         {activeTab === 'insights' ? (
           <ProgressInsights
             history={history}
-            onReturnToWorkspace={() => setActiveTab('workspace')}
+            onReturnToWorkspace={() =>
+              navigate(hasStudyPack ? 'workspace' : 'home')
+            }
           />
         ) : workspaceStage === 'study' && activeStudyPack ? (
           <DualPaneWorkspace

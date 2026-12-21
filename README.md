@@ -122,7 +122,7 @@ Open `http://localhost:5173/` in your browser.
 ```bash
 npm run build
 ```
-`vercel.json` configures SPA routing (`source: "/((?!api/).*)"` -> `/index.html`) while leaving `/api/gemini` routed to the zero-dependency Vercel Serverless Function at `api/gemini.js`. Custom domain traffic to `https://www.klarread.me` is redirected (`308 Permanent Redirect`) to `https://klarread.me`.
+`vercel.json` configures SPA routing (`source: "/((?!api/).*)"` -> `/index.html`) while leaving `/api/gemini` routed to the zero-dependency Vercel Serverless Function at `api/gemini.js`. Custom domain traffic to `https://www.klarread.me` is redirected (`308 Permanent Redirect`) to `https://klarread.me`. Clean SPA routes (`/`, `/workspace`, `/progress`) use the native Browser History API with dynamic `document.title` updates and graceful `/workspace` refresh fallback to `/`.
 
 ### Security Note on `GEMINI_API_KEY` & Public Hosting
 KlarRead protects API credentials in production via a zero-dependency Vercel Serverless Function at `api/gemini.js`:
