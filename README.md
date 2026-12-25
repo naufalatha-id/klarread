@@ -7,7 +7,7 @@
 > **Code for Humanity (Devpost)** — Education + Web + Machine Learning/AI
 
 - **Live Demo:** https://klarread.me
-- **Demo Video:** `[Demo Video URL (<= 3 min)]`
+- **Demo Video:** https://youtu.be/444niLZOU6o
 - **Software Requirements Specification (SRS):** [docs/SKPL-KlarRead.md](docs/SKPL-KlarRead.md)
 
 ---
